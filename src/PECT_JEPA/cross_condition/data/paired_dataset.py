@@ -190,10 +190,12 @@ class PairedPECTDataset(Dataset):
         if samples_per_epoch is not None:
             self.samples_per_epoch = int(samples_per_epoch)
             self.use_partitioning = False
-            print(f"Dataset configured: Explicitly capped to {self.samples_per_epoch:,} samples/epoch (Universe: {self.total_exhaustive_samples:,}).")
+            self.stratified_subsampling = True
+            print(f"Dataset configured: Explicitly capped to {self.samples_per_epoch:,} samples/epoch (Universe: {self.total_exhaustive_samples:,}, pair-stratified).")
         else:
             self.samples_per_epoch = self.total_exhaustive_samples // self.num_partitions
             self.use_partitioning = (self.num_partitions > 1)
+            self.stratified_subsampling = False
             if self.use_partitioning:
                 print(f"Dataset configured: MACRO-CYCLE PARTITIONING (K={self.num_partitions}) -> {self.samples_per_epoch:,} patch pairs per sub-epoch.")
                 print(f"  Complete 100% traversal of {self.total_exhaustive_samples:,} universe achieved every {self.num_partitions} sub-epochs without duplicates or omissions.")
@@ -207,9 +209,48 @@ class PairedPECTDataset(Dataset):
 
     def set_epoch(self, epoch: int):
         """
-        Sets the active epoch to slice the exact partition of the current macro-cycle.
-        Guarantees that across K consecutive epochs, 100% of the Cartesian universe is traversed exactly once.
+        Sets the active epoch to slice the exact partition of the current macro-cycle,
+        or draws a pair-stratified sample across all directed pairs when samples_per_epoch
+        is capped below the exhaustive universe.
         """
+        if getattr(self, "stratified_subsampling", False):
+            self.epoch = epoch
+            rng = np.random.RandomState(self.seed + int(epoch) * 10007)
+            num_pairs = max(1, len(self.directed_pairs))
+            n_req = int(self.samples_per_epoch)
+            if n_req >= self.total_exhaustive_samples:
+                reps = (n_req + self.total_exhaustive_samples - 1) // self.total_exhaustive_samples
+                pool = np.concatenate(
+                    [
+                        np.random.RandomState(self.seed + int(epoch) * 10007 + r).permutation(
+                            self.total_exhaustive_samples
+                        )
+                        for r in range(reps)
+                    ],
+                    axis=0,
+                )
+                self.active_indices = pool[:n_req].astype(np.int64, copy=False)
+                return
+
+            base = n_req // num_pairs
+            rem = n_req % num_pairs
+            pair_order = rng.permutation(num_pairs)
+            chunks = []
+            for idx_i, p_idx in enumerate(pair_order):
+                k = base + (1 if idx_i < rem else 0)
+                if k <= 0:
+                    continue
+                coords = rng.choice(
+                    self.coords_per_pair,
+                    size=k,
+                    replace=(k > self.coords_per_pair),
+                )
+                chunks.append(int(p_idx) * self.coords_per_pair + coords.astype(np.int64))
+            indices = np.concatenate(chunks, axis=0) if chunks else np.empty((0,), dtype=np.int64)
+            rng.shuffle(indices)
+            self.active_indices = indices
+            return
+
         if not getattr(self, "use_partitioning", False):
             return
 
@@ -228,12 +269,12 @@ class PairedPECTDataset(Dataset):
         self.active_indices = self.current_cycle_perm[start:end]
 
     def __len__(self):
-        if getattr(self, "use_partitioning", False) and self.active_indices is not None:
+        if self.active_indices is not None:
             return len(self.active_indices)
         return self.samples_per_epoch
 
     def __getitem__(self, idx: int):
-        if getattr(self, "use_partitioning", False) and self.active_indices is not None:
+        if self.active_indices is not None:
             eff_idx = int(self.active_indices[idx])
         else:
             eff_idx = idx % self.total_exhaustive_samples

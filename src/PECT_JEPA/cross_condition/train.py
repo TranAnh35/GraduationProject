@@ -1,5 +1,8 @@
 """
-Official Training Entry Point for Cross-Condition PECT-JEPA.
+Legacy training entry point for historical Cross-Condition PECT-JEPA runs.
+
+New controlled research uses run_pipeline.py; this CLI preserves historical
+all-file pretraining behavior and must not be used as a source-only DA protocol.
 
 Features:
 - Exhaustive Data Utilization: Traverses 100% of spatial coordinates across all directed condition pairs without arbitrary dropping.
@@ -55,8 +58,13 @@ def parse_args():
     parser.add_argument("--use_condition_token", type=lambda v: v.lower() == "true", default=True, help="Use condition token c_B in predictor")
     parser.add_argument("--condition_modulation", type=str, default="cross_attention", choices=["cross_attention", "adaln"], help="Condition-token routing: c_B joins the predictor KV memory, or AdaLN-modulates the predictor blocks")
     parser.add_argument("--global_bg_energy_anchor", type=lambda v: v.lower() == "true", default=False, help="Append Delta E_global = log(1+E_probe) - log(1+E_corner_bg) to the time branch (wide defects: Rivet_v2)")
-    parser.add_argument("--tokenizer_arch", type=str, default="linear", choices=["linear", "multiscale_conv"], help="Tokenizer architecture: 'linear' (legacy flat projection) or 'multiscale_conv' (multi-scale 1D temporal conv stem + continuous phasor)")
-    parser.add_argument("--spatial_pool_mode", type=str, default="mean", choices=["mean", "radial"], help="Spatial context aggregation mode: 'mean' (uniform 24-probe average) or 'radial' (Green radial-decay + center-guided attention)")
+    parser.add_argument("--tokenizer_arch", type=str, default="linear", choices=["linear", "multiscale_conv", "wiener_rtf", "wiener_rtf_hybrid"], help="Tokenizer architecture: 'linear' (legacy flat projection), 'multiscale_conv', 'wiener_rtf' (Gate 2 Opt1), or 'wiener_rtf_hybrid' (Gate 2B)")
+    parser.add_argument("--wiener_rtf_lam", type=float, default=1e-3, help="Tikhonov damping lambda for Wiener RTF relative scattering tokenizer")
+    parser.add_argument("--decondition_encoder_with_ca", type=lambda v: v.lower() == "true", default=False, help="Gate 2 Opt2: zero-init multiplicative c_A encoder deconditioning")
+    parser.add_argument("--factorized_obs_target", type=lambda v: v.lower() == "true", default=False, help="Gate 2 Opt3: pure JEPA canonical predictor + c_B observation head")
+    parser.add_argument("--obs_target_weight", type=float, default=0.25, help="Gate 2 Opt3: weight of observation reconstruction loss")
+    parser.add_argument("--pretrain_scope", type=str, default="all_files", choices=["all_files", "source_only"], help="Pretraining file pool: 'all_files' (legacy) or 'source_only' (train+val only, zero test leakage)")
+    parser.add_argument("--spatial_pool_mode", type=str, default="mean", choices=["mean", "radial", "center_diff_r3"], help="Spatial context aggregation mode: 'mean' (uniform 24-probe average), 'radial' (Green radial-decay), or 'center_diff_r3' (Gate 2B local contrast)")
     parser.add_argument("--radial_decay_init", type=float, default=2.5, help="Initial radial decay alpha for spatial_pool_mode='radial'")
     parser.add_argument("--warmup_epochs", type=int, default=10, help="Number of warmup epochs (defaults to K partitions = 1 full macro-cycle)")
     parser.add_argument("--early_stopping_patience", type=int, default=15, help="Patience in epochs for early stopping post-warmup (0 to disable)")
@@ -138,6 +146,11 @@ def main():
         scan_centered_vicreg=args.scan_centered_vicreg,
         global_bg_energy_anchor=args.global_bg_energy_anchor,
         tokenizer_arch=args.tokenizer_arch,
+        wiener_rtf_lam=args.wiener_rtf_lam,
+        decondition_encoder_with_ca=args.decondition_encoder_with_ca,
+        factorized_obs_target=args.factorized_obs_target,
+        obs_target_weight=args.obs_target_weight,
+        pretrain_scope=args.pretrain_scope,
         spatial_pool_mode=args.spatial_pool_mode,
         radial_decay_init=args.radial_decay_init,
         relative_target=args.relative_target,
@@ -216,19 +229,25 @@ def main():
     # train/val/test partition is a downstream-only concept: the frozen encoder
     # turns each split into latents for the probes. `split_mode` therefore only
     # selects which files provide telemetry / fit / score below.
-    pretrain_files = sorted(_all_tdms)
-    logger.info("Data roles [split_mode=%s, seed=42]:" % config.split_mode)
-    logger.info(f"  JEPA pretrain (all files)        : {len(pretrain_files):3d} files")
+    if config.pretrain_scope == "source_only":
+        pretrain_files = sorted(set(list(_splits["train"]) + list(_splits["val"])))
+    else:
+        pretrain_files = sorted(_all_tdms)
+    logger.info("Data roles [split_mode=%s, pretrain_scope=%s, seed=42]:" % (config.split_mode, config.pretrain_scope))
+    logger.info(f"  JEPA pretrain ({config.pretrain_scope:11s}): {len(pretrain_files):3d} files")
     logger.info(f"  Downstream fit  (train)          : {len(_splits['train']):3d} files")
     logger.info(f"  Val telemetry   (val)            : {len(_splits['val']):3d} files")
     logger.info(f"  Test / OOD score(test)           : {len(_splits['test']):3d} files")
-    logger.info("  note: telemetry/test files are inside the pretraining pool, so encoder-side "
-                "OOD is closed by construction; downstream numbers measure probe transfer only.")
+    if config.pretrain_scope == "source_only":
+        logger.info("  note: pretrain_scope='source_only' excludes all test files (true zero-shot OOD eval).")
+    else:
+        logger.info("  note: telemetry/test files are inside the pretraining pool, so encoder-side "
+                    "OOD is closed by construction; downstream numbers measure probe transfer only.")
     with open(os.path.join(run_dir, "data_manifest.json"), "w", encoding="utf-8") as _f:
         json.dump({
             "split_mode": config.split_mode,
             "seed": 42,
-            "pretrain": "all_files",
+            "pretrain": config.pretrain_scope,
             "counts": {
                 "pretrain": len(pretrain_files),
                 "train": len(_splits["train"]),

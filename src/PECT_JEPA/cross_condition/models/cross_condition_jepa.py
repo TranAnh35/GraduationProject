@@ -18,8 +18,12 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from ..configs.config import CrossConditionConfig
-from ..data.topologies import get_contiguous_star_masks
+try:
+    from ..configs.config import CrossConditionConfig
+    from ..data.topologies import get_contiguous_star_masks
+except ImportError:  # Allow legacy top-level ``models.cross_condition_jepa`` imports.
+    from configs.config import CrossConditionConfig
+    from data.topologies import get_contiguous_star_masks
 from .tokenizer import DualDomainTokenizer
 from .context_encoder import ContextEncoder
 from .target_encoder import TargetEncoder
@@ -170,8 +174,37 @@ class CrossConditionJEPA(nn.Module):
             nn.Linear(config.embed_dim, config.embed_dim),
         )
 
+        # 4c. Option 2 (default OFF): multiplicative-only c_A encoder deconditioning
+        self.decondition_encoder_with_ca = bool(getattr(config, "decondition_encoder_with_ca", False))
+        if self.decondition_encoder_with_ca:
+            self.ca_decond_proj = nn.Sequential(
+                nn.Linear(spectral_token_dim(), config.embed_dim),
+                nn.GELU(),
+                nn.Linear(config.embed_dim, config.embed_dim),
+            )
+            nn.init.zeros_(self.ca_decond_proj[2].weight)
+            nn.init.zeros_(self.ca_decond_proj[2].bias)
+        else:
+            self.ca_decond_proj = None
+
         # 5. Cross-condition predictor
         self.predictor = CrossConditionPredictor(config)
+
+        # 5b. Option 3 (default OFF): factorized observation head g_obs(H_ctx_a, tgt_pos_b, c_B) -> R_obs(x_B)
+        self.factorized_obs_target = bool(getattr(config, "factorized_obs_target", False))
+        self.obs_target_weight = float(getattr(config, "obs_target_weight", 0.25))
+        if self.factorized_obs_target:
+            _K_obs = min(config.num_harmonics, config.temporal_samples // 2)
+            self.obs_dim = _K_obs * 3 + 2
+            _D_obs = config.embed_dim
+            self.obs_forward_head = nn.Sequential(
+                nn.Linear(3 * _D_obs, 2 * _D_obs),
+                nn.GELU(),
+                nn.Linear(2 * _D_obs, self.obs_dim),
+            )
+        else:
+            self.obs_dim = 0
+            self.obs_forward_head = None
 
         # 6. Asymmetric invariance predictor (BYOL-style). Absorbs the alignment
         # work of L_inv so the encoder itself is never pulled directly onto the
@@ -278,9 +311,29 @@ class CrossConditionJEPA(nn.Module):
         """EMA update of the target encoder."""
         self.target_encoder.update_ema(self.context_encoder, momentum=momentum)
 
+    @staticmethod
+    def _extract_spectral_features(ref: torch.Tensor) -> torch.Tensor:
+        """Extracts Dodd-Deeds harmonic phasors and energy ratios -> [B, spectral_token_dim()]."""
+        B = ref.shape[0]
+        C = ref.shape[-1]
+        ref_flat = ref.reshape(B, -1, C).float()
+        ref_mean = ref_flat.mean(dim=1)  # [B, C]
+        ref_ac = ref_mean - ref_mean.mean(dim=-1, keepdim=True)  # remove DC
+        X = torch.fft.rfft(ref_ac, dim=-1)  # [B, C // 2 + 1] complex
+        X_harm = X[:, 1:1 + SPECTRAL_N_HARMONICS]
+        mags = torch.sqrt(X_harm.real ** 2 + X_harm.imag ** 2 + 1e-12)
+        energies = X_harm.real ** 2 + X_harm.imag ** 2
+        energy_ratios = energies / (energies.sum(dim=-1, keepdim=True) + 1e-8)
+
+        weight = torch.sqrt(energy_ratios.clamp_min(0.0) + 1e-12)
+        phase_feat = torch.stack(
+            [weight * (X_harm.real / mags), weight * (X_harm.imag / mags)], dim=-1
+        ).reshape(B, -1)
+        return torch.cat([phase_feat, energy_ratios], dim=-1).to(ref.dtype)
+
     def extract_spectral_condition_token(self, ref_b: torch.Tensor) -> torch.Tensor:
         """
-        Extracts the Dodd-Deeds spectral signature c_B from the sound-metal patch ref_b.
+        Extracts the pure physical Dodd-Deeds spectral signature c_B from the sound-metal patch ref_b.
         Eliminates DC amplitude and lift-off attenuation. Per harmonic k = 1..8:
           - w_k * cos theta_k, w_k * sin theta_k with w_k = sqrt(E_k / sum E),
             theta_k = arg(X_k) -- continuous at the +-pi branch cut, and bins with
@@ -291,24 +344,40 @@ class CrossConditionJEPA(nn.Module):
         Returns:
             c_b: [B, 1, D] condition token.
         """
-        B = ref_b.shape[0]
-        C = ref_b.shape[-1]
-        ref_flat = ref_b.view(B, -1, C)
-        ref_mean = ref_flat.mean(dim=1)  # [B, C]
-        ref_ac = ref_mean - ref_mean.mean(dim=-1, keepdim=True)  # remove DC
-        X = torch.fft.rfft(ref_ac, dim=-1)  # [B, C // 2 + 1] complex
-        X_harm = X[:, 1:1 + SPECTRAL_N_HARMONICS]
-        mags = torch.abs(X_harm)
-        energies = mags ** 2
-        energy_ratios = energies / (energies.sum(dim=-1, keepdim=True) + 1e-8)
-
-        theta = torch.angle(X_harm)  # [B, 8] in [-pi, pi]
-        weight = torch.sqrt(energy_ratios.clamp_min(0.0))
-        phase_feat = torch.stack(
-            [weight * torch.cos(theta), weight * torch.sin(theta)], dim=-1
-        ).reshape(B, -1)
-        spec_feat = torch.cat([phase_feat, energy_ratios], dim=-1)
+        spec_feat = self._extract_spectral_features(ref_b)
         return self.spec_cond_proj(spec_feat).unsqueeze(1)
+
+    def extract_ca_scale(self, ref_a: torch.Tensor) -> torch.Tensor:
+        """Pure multiplicative encoder deconditioning scale (1 + 0.5*tanh(W c_A)) [B, 1, D]."""
+        spec_feat = self._extract_spectral_features(ref_a)
+        delta = self.ca_decond_proj(spec_feat).unsqueeze(1)
+        return 1.0 + 0.5 * torch.tanh(delta)
+
+    def _extract_obs_target(self, x_b: torch.Tensor, ref_b: torch.Tensor) -> torch.Tensor:
+        """Input-space observation target R_obs(x_B) [B, 25, obs_dim] for Option 3."""
+        B, _, _, C = x_b.shape
+        K = min(self.config.num_harmonics, C // 2)
+        xf = x_b.reshape(B, 25, C).float()
+        xf_ac = xf - xf.mean(dim=-1, keepdim=True)
+        X = torch.fft.rfft(xf_ac, dim=-1)
+        X_h = X[..., 1:1 + K]
+        mag_lin = torch.sqrt(X_h.real ** 2 + X_h.imag ** 2 + 1e-12)
+        mag = torch.log1p(mag_lin)
+        pwr = X_h.real ** 2 + X_h.imag ** 2
+        sal = pwr / (pwr.sum(dim=-1, keepdim=True) + 1e-8)
+        w = torch.sqrt(sal.clamp_min(0.0) + 1e-12)
+        cos_p = w * (X_h.real / mag_lin)
+        sin_p = w * (X_h.imag / mag_lin)
+
+        e_probe = xf_ac.var(dim=-1, unbiased=False, keepdim=True)
+        e_ctx = e_probe[:, 1:, :].mean(dim=1, keepdim=True) + 1e-8
+        rel_e = torch.log1p(e_probe) - torch.log1p(e_ctx)
+
+        rf = ref_b.reshape(B, -1, C).float()
+        rf_ac = rf - rf.mean(dim=-1, keepdim=True)
+        e_bg = rf_ac.var(dim=-1, unbiased=False).median(dim=1, keepdim=True).values.unsqueeze(-1) + 1e-8
+        bg_e = torch.log1p(e_probe) - torch.log1p(e_bg)
+        return torch.cat([cos_p, sin_p, mag, rel_e, bg_e], dim=-1)
 
     def extract_condition_token(self, ref_b: torch.Tensor) -> torch.Tensor:
         """Extracts c_B [B, 1, D] from the sound-metal background patch of Condition B."""
@@ -392,11 +461,17 @@ class CrossConditionJEPA(nn.Module):
         if getattr(self.config, "global_bg_energy_anchor", False):
             bg_ref_a = self._bg_ref_energy(ref_a if ref_a is not None else ref_b)
             bg_ref_b = self._bg_ref_energy(ref_b if ref_b is not None else ref_a)
-        tokens_a, pos_a = self.tokenizer(x_a, bg_ref_energy=bg_ref_a)  # [B, 25, D]
-        tokens_b, pos_b = self.tokenizer(x_b, bg_ref_energy=bg_ref_b)
+        ref_tok_a = ref_a if ref_a is not None else ref_b
+        tokens_a, pos_a = self.tokenizer(x_a, bg_ref_energy=bg_ref_a, ref_patch=ref_tok_a)  # [B, 25, D]
+        tokens_b, pos_b = self.tokenizer(x_b, bg_ref_energy=bg_ref_b, ref_patch=ref_b)
 
-        # 2. Self-supervised condition token
+        # 2. Self-supervised condition token (+ optional c_A scale deconditioning)
         c_b = self.extract_condition_token(ref_b) if self.config.use_condition_token else None
+        scale_a = None
+        scale_b = None
+        if self.decondition_encoder_with_ca and self.ca_decond_proj is not None:
+            scale_a = self.extract_ca_scale(ref_tok_a)
+            scale_b = self.extract_ca_scale(ref_b)
 
         # 3. Partition tokens: contiguous non-enclosing wedges (default) or the
         #    fixed 16 outer context / 9 inner target split (ablation).
@@ -419,11 +494,11 @@ class CrossConditionJEPA(nn.Module):
         tgt_pos_b = pos_b[batch_arange, tgt_idx]
 
         # 4. Context encoder encodes visible context from Condition A
-        H_ctx_a = self.context_encoder(ctx_tokens_a, ctx_pos_a)  # [B, 16, D]
+        H_ctx_a = self.context_encoder(ctx_tokens_a, ctx_pos_a, cond_scale=scale_a)  # [B, 16, D]
 
         # 5. Target encoder encodes masked core from Condition B (stop-gradient)
         with torch.no_grad():
-            H_tgt_b = self.target_encoder(tgt_tokens_b, tgt_pos_b)  # [B, 9, D]
+            H_tgt_b = self.target_encoder(tgt_tokens_b, tgt_pos_b, cond_scale=scale_b)  # [B, 9, D]
 
         if getattr(self.config, "relative_target", False) and c_b is not None:
             target_signal = H_tgt_b - c_b
@@ -441,9 +516,28 @@ class CrossConditionJEPA(nn.Module):
         # 6. Prediction: L2-normalize c_B so an unbounded projector cannot turn the
         #    condition token into a per-scan bias bank (AdaLN has no output norm).
         cond_in = F.normalize(c_b, p=2.0, dim=-1) if c_b is not None else None
-        H_pred_b = self.predictor(H_ctx_a, tgt_pos_b, condition_token=cond_in)
-
         pred_loss_type = getattr(self.config, "pred_loss_type", "l1")
+        if self.factorized_obs_target and self.obs_forward_head is not None:
+            H_pred_b = self.predictor(H_ctx_a, tgt_pos_b, condition_token=None)
+            attn = torch.softmax(
+                torch.bmm(tgt_pos_b, ctx_pos_a.transpose(1, 2)) * (float(tgt_pos_b.shape[-1]) ** -0.5),
+                dim=-1,
+            )
+            h_local = torch.bmm(attn, H_ctx_a)
+            n_tgt = tgt_pos_b.shape[1]
+            cond_exp = (
+                cond_in if cond_in is not None else torch.zeros_like(tgt_pos_b[:, :1, :])
+            ).expand(-1, n_tgt, -1)
+            obs_pred = self.obs_forward_head(torch.cat([h_local, tgt_pos_b, cond_exp], dim=-1))
+            obs_tgt = self._extract_obs_target(x_b, ref_b)[batch_arange, tgt_idx].to(obs_pred.dtype)
+            if pred_loss_type == "normalized_l1":
+                obs_loss = normalized_probe_l1(obs_pred, obs_tgt)
+            else:
+                obs_loss = F.l1_loss(obs_pred, obs_tgt)
+        else:
+            H_pred_b = self.predictor(H_ctx_a, tgt_pos_b, condition_token=cond_in)
+            obs_loss = torch.tensor(0.0, device=device)
+
         if pred_loss_type == "normalized_l1":
             pred_loss = normalized_probe_l1(H_pred_b, target_signal)
         else:
@@ -489,7 +583,9 @@ class CrossConditionJEPA(nn.Module):
         if eff_inv > 0:
             with torch.no_grad():
                 H_ctx_b = self.target_encoder(
-                    tokens_b[batch_arange, ctx_idx], pos_b[batch_arange, ctx_idx]
+                    tokens_b[batch_arange, ctx_idx],
+                    pos_b[batch_arange, ctx_idx],
+                    cond_scale=scale_b,
                 )
             z_a = flat_ctx.float()
             z_b = H_ctx_b.reshape(B * H_ctx_b.shape[1], -1).float()
@@ -529,7 +625,8 @@ class CrossConditionJEPA(nn.Module):
             max_inv = anti_hijack_ratio * pred_loss.detach()
             if inv_term > max_inv:
                 inv_term = inv_term * (max_inv / (inv_term + 1e-8))
-        aux_loss = vicreg_loss + inv_term
+        obs_term = self.obs_target_weight * obs_loss if self.factorized_obs_target else torch.tensor(0.0, device=device)
+        aux_loss = vicreg_loss + inv_term + obs_term
         total_loss = pred_loss + aux_loss
 
         return {
@@ -539,6 +636,7 @@ class CrossConditionJEPA(nn.Module):
             "cov_loss": cov_loss,
             "aux_loss": aux_loss,
             "inv_loss": inv_loss,
+            "obs_loss": obs_loss,
             "inv_keep_frac": torch.tensor(keep_frac, device=device),
             "H_ctx_a": H_ctx_a,
             "H_tgt_b": H_tgt_b,
@@ -551,6 +649,7 @@ class CrossConditionJEPA(nn.Module):
         self,
         x: torch.Tensor,
         bg_ref_energy: Optional[torch.Tensor] = None,
+        ref_patch: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         """Extracts the unified downstream representation [h_center, mean(h_context)] [B, 2*D].
 
@@ -558,10 +657,19 @@ class CrossConditionJEPA(nn.Module):
             x: [B, 5, 5, C] patches of a single inspection scan.
             bg_ref_energy: optional per-sample sound-metal background energy for the
                 global Delta E anchor (identical definition as in training).
+            ref_patch: optional [B, 5, 5, C] sound-metal reference patch from the
+                same scan (for tokenizer_arch='wiener_rtf' and Opt2 c_A deconditioning).
         """
-        tokens, pos = self.tokenizer(x, bg_ref_energy=bg_ref_energy)
-        h_all = self.context_encoder(tokens, pos)  # [B, 25, D]
+        tokens, pos = self.tokenizer(x, bg_ref_energy=bg_ref_energy, ref_patch=ref_patch)
+        scale_a = None
+        if self.decondition_encoder_with_ca and self.ca_decond_proj is not None:
+            _ref = ref_patch if ref_patch is not None else x
+            scale_a = self.extract_ca_scale(_ref)
+        h_all = self.context_encoder(tokens, pos, cond_scale=scale_a)  # [B, 25, D]
         h_center = h_all[:, 0, :]
+        if self.spatial_pool_mode == "center_diff_r3":
+            h_r3 = h_all[:, 17:, :].mean(dim=1)
+            return torch.cat([h_center, h_center - h_r3], dim=-1)
         # Probe index 0 is the center; 1..24 are the r1/r2/r3 rings.
         ring_idx = torch.arange(1, self.tokenizer.num_tokens, device=x.device)
         h_context = self._pool_spatial_context(h_all[:, 1:, :], ring_idx, h_anchor=h_center)

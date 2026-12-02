@@ -28,8 +28,12 @@ from typing import Optional, Tuple
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from ..configs.config import CrossConditionConfig
-from ..data.topologies import get_spatial_topology_offsets
+try:
+    from ..configs.config import CrossConditionConfig
+    from ..data.topologies import get_spatial_topology_offsets
+except ImportError:  # Allow legacy top-level ``models.tokenizer`` imports.
+    from configs.config import CrossConditionConfig
+    from data.topologies import get_spatial_topology_offsets
 
 
 def continuous_phasor(theta: torch.Tensor, saliency: torch.Tensor):
@@ -84,6 +88,36 @@ class DualDomainTokenizer(nn.Module):
             # cos_phasor [K] + sin_phasor [K] + log-mag [K] + phase_gated [K]
             # + centroid + spread
             freq_input_dim = self.num_harmonics * 4 + 2
+        elif self.tokenizer_arch == "wiener_rtf":
+            self.conv_k3 = None
+            self.conv_k7 = None
+            self.conv_k15 = None
+            self.stem_norm = None
+            self.stem_pw = None
+            self.wiener_rtf_lam = float(getattr(config, "wiener_rtf_lam", 1e-3))
+
+            # Time/impulse branch: asinh(h_rtf) [C] + res_energy_ratio + rtf_energy
+            # + t_peak_rtf + Delta E_local + |Delta E_local| (+ Delta E_global)
+            time_input_dim = self.temporal_samples + 5 + int(self.global_bg_energy_anchor)
+            # Spectral RTF branch: cos_phasor [K] + sin_phasor [K] + log-mag [K]
+            # + centroid + spread
+            freq_input_dim = self.num_harmonics * 3 + 2
+        elif self.tokenizer_arch == "wiener_rtf_hybrid":
+            self.conv_k3 = None
+            self.conv_k7 = None
+            self.conv_k15 = None
+            self.stem_norm = None
+            self.stem_pw = None
+            self.wiener_rtf_lam = float(getattr(config, "wiener_rtf_lam", 1e-3))
+
+            self.rtf_time_dim = self.time_dim // 2
+            self.rtf_energy_dim = self.time_dim - self.rtf_time_dim
+            self.energy_proj = nn.Linear(7, self.rtf_energy_dim)
+            self.time_sub_norm = nn.LayerNorm(self.rtf_time_dim)
+            self.energy_sub_norm = nn.LayerNorm(self.rtf_energy_dim)
+            self.freq_sub_norm = nn.LayerNorm(self.freq_dim)
+            self.time_proj = nn.Linear(self.temporal_samples, self.rtf_time_dim)
+            self.freq_proj = nn.Linear(self.num_harmonics * 5 + 2, self.freq_dim)
         else:
             self.conv_k3 = None
             self.conv_k7 = None
@@ -98,9 +132,13 @@ class DualDomainTokenizer(nn.Module):
             # 2. Spectral branch: phase [K] + log-mag [K] + phase_gated [K] + centroid + spread
             freq_input_dim = self.num_harmonics * 3 + 2
 
-        self.time_proj = nn.Linear(time_input_dim, self.time_dim)
-
-        self.freq_proj = nn.Linear(freq_input_dim, self.freq_dim)
+        if self.tokenizer_arch != "wiener_rtf_hybrid":
+            self.energy_proj = None
+            self.time_sub_norm = None
+            self.energy_sub_norm = None
+            self.freq_sub_norm = None
+            self.time_proj = nn.Linear(time_input_dim, self.time_dim)
+            self.freq_proj = nn.Linear(freq_input_dim, self.freq_dim)
 
         # 3. Layer normalization and dropout
         self.norm = nn.LayerNorm(config.embed_dim)
@@ -136,6 +174,7 @@ class DualDomainTokenizer(nn.Module):
         self,
         x: torch.Tensor,
         bg_ref_energy: Optional[torch.Tensor] = None,
+        ref_patch: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """
         Args:
@@ -145,6 +184,9 @@ class DualDomainTokenizer(nn.Module):
                 when global_bg_energy_anchor is enabled; when absent, the patch
                 median probe energy is used as the anchor so train/inference stay
                 consistent for callers that do not have a full scan.
+            ref_patch: optional [B, 5, 5, C] sound-metal reference patch from the
+                same scan (consumed by tokenizer_arch='wiener_rtf'; falls back to
+                patch median trace when None).
         Returns:
             tokens: [B, 25, D] fused dual-domain tokens.
             pos:    [B, 25, D] spatial positional embeddings.
@@ -156,6 +198,139 @@ class DualDomainTokenizer(nn.Module):
         assert C == self.temporal_samples, f"Expected {self.temporal_samples} channels, got {C}"
 
         x_flat = x.reshape(B, self.num_tokens, C)
+
+        if self.tokenizer_arch == "wiener_rtf":
+            x_fp32 = x_flat.float()
+            std_t = x_fp32.std(dim=-1, keepdim=True) + 1e-6
+            e_probe = std_t ** 2                                  # [B, 25, 1]
+            e_context = e_probe[:, 1:, :].mean(dim=1, keepdim=True) + 1e-8
+            rel_energy = torch.log1p(e_probe) - torch.log1p(e_context)
+
+            if ref_patch is not None:
+                rf = ref_patch.reshape(B, -1, C).float()
+                y_bg = torch.median(rf, dim=1, keepdim=True).values  # [B, 1, C]
+            else:
+                y_bg = torch.median(x_fp32, dim=1, keepdim=True).values
+
+            x_ac = x_fp32 - x_fp32.mean(dim=-1, keepdim=True)
+            y_ac = y_bg - y_bg.mean(dim=-1, keepdim=True)
+
+            X_f = torch.fft.rfft(x_ac, dim=-1)                    # [B, 25, C//2 + 1]
+            Y_f = torch.fft.rfft(y_ac, dim=-1)                    # [B, 1, C//2 + 1]
+            S_f = X_f - Y_f
+            P_y = Y_f.real ** 2 + Y_f.imag ** 2
+            P_y_scale = P_y.mean(dim=-1, keepdim=True).clamp_min(1e-12)
+            denom = P_y + self.wiener_rtf_lam * P_y_scale
+            H_rtf = (S_f * torch.conj(Y_f)) / denom               # [B, 25, C//2 + 1]
+
+            h_rtf = torch.fft.irfft(H_rtf, n=C, dim=-1)           # [B, 25, C]
+            h_comp = torch.asinh(h_rtf)
+
+            res_ac = x_ac - y_ac
+            e_y = (y_ac ** 2).mean(dim=-1, keepdim=True).clamp_min(1e-12)
+            res_energy_ratio = torch.log1p((res_ac ** 2).mean(dim=-1, keepdim=True) / e_y)
+            rtf_energy = torch.log1p((h_rtf ** 2).mean(dim=-1, keepdim=True))
+            t_peak_rtf = torch.argmax(torch.abs(h_rtf), dim=-1, keepdim=True).float() / float(C)
+
+            time_feats = [h_comp, res_energy_ratio, rtf_energy, t_peak_rtf, rel_energy, torch.abs(rel_energy)]
+            if self.global_bg_energy_anchor:
+                if bg_ref_energy is None:
+                    e_bg_ref = torch.median(e_probe, dim=1, keepdim=True).values
+                else:
+                    e_bg_ref = bg_ref_energy.reshape(B, 1, 1).to(dtype=e_probe.dtype, device=e_probe.device)
+                rel_energy_global = torch.log1p(e_probe) - torch.log1p(e_bg_ref)
+                time_feats.append(rel_energy_global)
+            z_time = self.time_proj(torch.cat(time_feats, dim=-1).to(x_flat.dtype))
+
+            H_harm = H_rtf[..., 1:self.num_harmonics + 1]
+            mag_linear = torch.sqrt(H_harm.real ** 2 + H_harm.imag ** 2 + 1e-12)
+            mag = torch.log1p(mag_linear)
+            power = H_harm.real ** 2 + H_harm.imag ** 2
+            saliency = power / (torch.sum(power, dim=-1, keepdim=True) + 1e-8)
+            weight = torch.sqrt(saliency.clamp_min(0.0) + 1e-12)
+            cos_phasor = weight * (H_harm.real / mag_linear)
+            sin_phasor = weight * (H_harm.imag / mag_linear)
+
+            k_idx = self.k_grid.to(dtype=saliency.dtype, device=saliency.device)
+            f_c = torch.sum(k_idx * saliency, dim=-1, keepdim=True)
+            f_spread = torch.sqrt(torch.sum(((k_idx - f_c) ** 2) * saliency, dim=-1, keepdim=True) + 1e-8)
+            spectral_feat = torch.cat([cos_phasor, sin_phasor, mag, f_c, f_spread], dim=-1).to(x_flat.dtype)
+            z_freq = self.freq_proj(spectral_feat)
+
+            tokens = self.drop(self.norm(torch.cat([z_time, z_freq], dim=-1)))
+            coords = self.norm_coords.to(dtype=tokens.dtype, device=tokens.device)
+            pos = self.pos_mlp(coords).expand(B, -1, -1)
+            return tokens, pos
+
+        if self.tokenizer_arch == "wiener_rtf_hybrid":
+            x_fp32 = x_flat.float()
+            if ref_patch is not None:
+                rf = ref_patch.reshape(B, -1, C).float()
+                y_bg = torch.median(rf, dim=1, keepdim=True).values  # [B, 1, C]
+            else:
+                y_bg = torch.median(x_fp32, dim=1, keepdim=True).values
+
+            x_ac = x_fp32 - x_fp32.mean(dim=-1, keepdim=True)
+            y_ac = y_bg - y_bg.mean(dim=-1, keepdim=True)
+
+            X_f = torch.fft.rfft(x_ac, dim=-1)                    # [B, 25, C//2 + 1]
+            Y_f = torch.fft.rfft(y_ac, dim=-1)                    # [B, 1, C//2 + 1]
+            S_f = X_f - Y_f
+            P_y = Y_f.real ** 2 + Y_f.imag ** 2
+            P_y_max = P_y.amax(dim=-1, keepdim=True).clamp_min(1e-12)
+            denom = P_y + self.wiener_rtf_lam * P_y_max
+            H_rtf = (S_f * torch.conj(Y_f)) / denom               # [B, 25, C//2 + 1]
+            h_rtf = torch.fft.irfft(H_rtf, n=C, dim=-1)           # [B, 25, C]
+
+            # Subspace 1: RTF impulse response (16D)
+            z_t = self.time_sub_norm(self.time_proj(torch.asinh(h_rtf).to(x_flat.dtype)))
+
+            # Subspace 2: Explicit energy/amplitude residual contrasts (16D)
+            rms_bg = torch.sqrt((y_ac ** 2).mean(dim=-1, keepdim=True).clamp_min(1e-12))
+            dy = (x_ac - y_ac) / rms_bg
+            vpp_res = torch.log1p((dy.amax(dim=-1, keepdim=True) - dy.amin(dim=-1, keepdim=True)).clamp_min(0.0))
+            rms_res = torch.log1p(torch.sqrt((dy ** 2).mean(dim=-1, keepdim=True) + 1e-12))
+            rtf_energy = torch.log1p((h_rtf ** 2).mean(dim=-1, keepdim=True))
+
+            e_probe = (x_ac ** 2).mean(dim=-1, keepdim=True)
+            e_context = e_probe[:, 1:, :].mean(dim=1, keepdim=True) + 1e-8
+            d_loc = torch.log1p(e_probe) - torch.log1p(e_context)
+            e_bg = (y_ac ** 2).mean(dim=-1, keepdim=True) + 1e-8
+            d_glob = torch.log1p(e_probe) - torch.log1p(e_bg)
+            t_peak_rtf = torch.argmax(torch.abs(h_rtf), dim=-1, keepdim=True).float() / float(C)
+
+            energy_feat = torch.cat(
+                [vpp_res, rms_res, rtf_energy, d_loc, torch.abs(d_loc), d_glob, t_peak_rtf],
+                dim=-1,
+            ).to(x_flat.dtype)
+            z_e = self.energy_sub_norm(self.energy_proj(energy_feat))
+
+            # Subspace 3: Spectral RTF + SNR-weighted real/imag/mag + spectral moments (32D)
+            H_harm = H_rtf[..., 1:self.num_harmonics + 1]
+            w_snr = (P_y[..., 1:self.num_harmonics + 1] / denom[..., 1:self.num_harmonics + 1]).expand_as(H_harm.real)
+            re_r = torch.asinh(H_harm.real)
+            im_r = torch.asinh(H_harm.imag)
+            mag_r = torch.log1p(torch.sqrt(H_harm.real ** 2 + H_harm.imag ** 2 + 1e-12))
+            w_re = torch.asinh(w_snr * H_harm.real)
+            w_im = torch.asinh(w_snr * H_harm.imag)
+
+            power = H_harm.real ** 2 + H_harm.imag ** 2
+            saliency = power / (torch.sum(power, dim=-1, keepdim=True) + 1e-8)
+            k_idx = self.k_grid.to(dtype=saliency.dtype, device=saliency.device)
+            f_c = torch.sum(k_idx * saliency, dim=-1, keepdim=True)
+            f_spread = torch.sqrt(torch.sum(((k_idx - f_c) ** 2) * saliency, dim=-1, keepdim=True) + 1e-8)
+
+            spectral_feat = torch.cat(
+                [re_r, im_r, mag_r, w_re, w_im, f_c, f_spread],
+                dim=-1,
+            ).to(x_flat.dtype)
+            z_f = self.freq_sub_norm(self.freq_proj(spectral_feat))
+
+            tokens = self.drop(self.norm(torch.cat([z_t, z_e, z_f], dim=-1)))
+            coords = self.norm_coords.to(dtype=tokens.dtype, device=tokens.device)
+            pos = self.pos_mlp(coords).expand(B, -1, -1)
+            return tokens, pos
+
         mean_t = x_flat.mean(dim=-1, keepdim=True)
         std_t = x_flat.std(dim=-1, keepdim=True) + 1e-6          # [B, 25, 1]
         x_norm = (x_flat - mean_t) / std_t

@@ -6,6 +6,8 @@ in sub-second GPU time using coordinate broadcasting and batched forward passes.
 
 import math
 from typing import Optional
+from src.PECT_JEPA.cross_condition.pipeline.progress import progress
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -36,6 +38,10 @@ class CScanFeatureExtractor:
         # Global background anchor must use the SAME corner-patch energy as the
         # paired dataset, otherwise the time branch sees a different Delta E scale.
         self.use_bg_anchor = bool(getattr(model.config, "global_bg_energy_anchor", False))
+        self.use_ref_patch = (
+            str(getattr(model.config, "tokenizer_arch", "linear")).startswith("wiener_rtf")
+            or bool(getattr(model.config, "decondition_encoder_with_ca", False))
+        )
         self._cached_coord_batches = {}
 
     def _get_coord_batches(self, H: int, W: int, pad: int):
@@ -64,7 +70,7 @@ class CScanFeatureExtractor:
         return N_pts, batches
 
     @torch.inference_mode()
-    def extract_full_cscan(self, cscan: np.ndarray, self_calibrate: bool = False) -> np.ndarray:
+    def extract_full_cscan(self, cscan: np.ndarray, self_calibrate: bool = False, bg_ref_energy: float | None = None) -> np.ndarray:
         """
         Extracts unified downstream latent representation for entire C-scan [270, 270, C].
         Args:
@@ -84,12 +90,17 @@ class CScanFeatureExtractor:
 
         bg_energy = None
         if self.use_bg_anchor:
-            bg_energy = corner_background_energy(cscan)
+            bg_energy = corner_background_energy(cscan) if bg_ref_energy is None else float(bg_ref_energy)
+        ref_patch_single = None
+        if self.use_ref_patch:
+            from ..data.paired_dataset import corner_median_ref_patch
+            ref_np = corner_median_ref_patch(cscan)
+            ref_patch_single = torch.from_numpy(ref_np).to(self.device)
 
         out_features = np.zeros((N_pts, embed_dim), dtype=np.float32)
 
         # Process in batches
-        for start_idx, end_idx, r_coords, c_coords in batches:
+        for start_idx, end_idx, r_coords, c_coords in progress(batches,desc="JEPA dense extraction",unit="batch"):
             # Fetch patches: [B, 25, C] -> reshape to 5x5 concentric grid.
             # grid_indices is the identity arange(25).reshape(5, 5), so a plain
             # reshape view yields the identical layout with zero extra copy
@@ -111,7 +122,12 @@ class CScanFeatureExtractor:
                         (end_idx - start_idx,), float(bg_energy),
                         dtype=torch.float32, device=self.device,
                     )
-                feats = self.model.extract_features(x_tensor, bg_ref_energy=bg_tensor)  # [B, 2*D]
+                ref_tensor = (
+                    ref_patch_single.unsqueeze(0).expand(x_tensor.shape[0], -1, -1, -1)
+                    if ref_patch_single is not None
+                    else None
+                )
+                feats = self.model.extract_features(x_tensor, bg_ref_energy=bg_tensor, ref_patch=ref_tensor)  # [B, 2*D]
 
             out_features[start_idx:end_idx] = feats.cpu().float().numpy()
 

@@ -49,8 +49,9 @@ class CrossConditionConfig:
     # Tokenizer & spatial aggregation architecture options (EXP-72).
     # 'linear' + 'mean' reproduce the exp70/exp71 checkpoint surface exactly
     # (no extra parameters), so legacy checkpoints still load with strict=True.
-    tokenizer_arch: str = "linear"        # 'linear' (legacy) | 'multiscale_conv' (EXP-72B)
-    spatial_pool_mode: str = "mean"       # 'mean' (legacy) | 'radial' (EXP-72A Green radial-decay + center attention)
+    tokenizer_arch: str = "linear"        # 'linear' (legacy) | 'multiscale_conv' (EXP-72B) | 'wiener_rtf' (Gate 2 Opt1) | 'wiener_rtf_hybrid' (Gate 2B)
+    wiener_rtf_lam: float = 1e-3          # Tikhonov damping lambda for Wiener RTF relative scattering tokenizer
+    spatial_pool_mode: str = "mean"       # 'mean' (legacy) | 'radial' (EXP-72A) | 'center_diff_r3' (Gate 2B local-contrast readout)
     radial_decay_init: float = 2.5        # Initial Green spatial decay alpha in w(r) ~ exp(-alpha * (r/r_max)^2)
 
     # Masking specification (concentric star topology)
@@ -64,6 +65,9 @@ class CrossConditionConfig:
     use_condition_token: bool = True      # False => pure JEPA, no c_B routing (ablation)
     condition_modulation: str = "cross_attention"  # 'cross_attention' | 'adaln'
     relative_target: bool = False         # True: predict Delta H = H_tgt - c_B (legacy exp68)
+    decondition_encoder_with_ca: bool = False  # Gate 2 Opt2: zero-init FiLM scale deconditioning using c_A
+    factorized_obs_target: bool = False        # Gate 2 Opt3: pure JEPA canonical predictor + c_B observation head
+    obs_target_weight: float = 0.25            # Gate 2 Opt3: weight of observation reconstruction loss
 
     # Loss weights
     pred_loss_type: str = "l1"            # 'l1' | 'normalized_l1' (probe-wise, scale-invariant)
@@ -96,6 +100,7 @@ class CrossConditionConfig:
     # train/val/test roles (fit / telemetry / score) applied through the frozen
     # encoder.
     split_mode: str = "cross_specimen"
+    pretrain_scope: str = "all_files"     # 'all_files' (legacy) | 'source_only' (exclude target/held-out split files)
     batch_size: int = 256
     num_partitions: int = 10    # K partitions per macro-cycle
     samples_per_epoch: Optional[int] = None

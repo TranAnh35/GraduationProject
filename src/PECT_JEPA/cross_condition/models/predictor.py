@@ -8,7 +8,10 @@ from typing import Optional
 import torch
 import torch.nn as nn
 from .attention import MultiheadSelfAttention, MultiheadCrossAttention, MLP
-from ..configs.config import CrossConditionConfig
+try:
+    from ..configs.config import CrossConditionConfig
+except ImportError:  # Allow legacy top-level ``models.predictor`` imports.
+    from configs.config import CrossConditionConfig
 
 
 class PredictorBlock(nn.Module):

@@ -206,7 +206,17 @@ class CrossConditionTrainer:
             patch25 = padded[r_idx, c_idx]  # [N, 25, C]
             patch55 = patch25.reshape(num_patches, 5, 5, C)
             x = torch.from_numpy(patch55).to(self.device, non_blocking=True)
-            ref_patch_val = x[:1].expand(x.shape[0], -1, -1, -1) if x.shape[0] > 0 else x
+            if x.shape[0] > 0:
+                from ..data.paired_dataset import corner_median_ref_patch
+                _ref_np = corner_median_ref_patch(cscan)
+                ref_patch_val = (
+                    torch.from_numpy(_ref_np)
+                    .to(device=self.device, dtype=x.dtype)
+                    .unsqueeze(0)
+                    .expand(x.shape[0], -1, -1, -1)
+                )
+            else:
+                ref_patch_val = x
             with torch.amp.autocast("cuda", enabled=self.config.mixed_precision and self.device.type == "cuda"):
                 out = self.model(x_a=x, x_b=x, ref_b=ref_patch_val, ref_a=ref_patch_val)
                 pl = out.get("pred_loss", None)
@@ -375,11 +385,13 @@ class CrossConditionTrainer:
         )
 
         sample_reps = []
-        seen_batches = 0
-        skipped_steps = 0
+        attempted_batches = 0
+        nonfinite_loss_batches = 0
+        nonfinite_grad_batches = 0
+        optimizer_steps = 0
 
         for batch_idx, batch in enumerate(pbar):
-            seen_batches += 1
+            attempted_batches += 1
             x_a = batch["x_a"].to(self.device, non_blocking=True)
             x_b = batch["x_b"].to(self.device, non_blocking=True)
             ref_b = batch["ref_b"].to(self.device, non_blocking=True)
@@ -412,35 +424,70 @@ class CrossConditionTrainer:
             # and only surfaces later as a LAPACK failure in the SVD telemetry.
             # Skip the step, leave the GradScaler state untouched, count it.
             if not bool(torch.isfinite(loss).item()):
-                skipped_steps += 1
+                nonfinite_loss_batches += 1
                 self.optimizer.zero_grad(set_to_none=True)
             else:
                 self.scaler.scale(loss).backward()
-                if self.config.grad_clip_norm > 0:
+
+                # Robust gradient check: unscale if scaler is enabled
+                if self.scaler.is_enabled():
                     self.scaler.unscale_(self.optimizer)
-                    torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.config.grad_clip_norm)
 
-                self.scaler.step(self.optimizer)
-                self.scaler.update()
+                # Check gradient finiteness across all parameters
+                grads_finite = True
+                for p in self.model.parameters():
+                    if p.grad is not None:
+                        if not bool(torch.isfinite(p.grad).all().item()):
+                            grads_finite = False
+                            break
 
-                # EMA update
-                self.model.update_target_encoder(momentum=ema_momentum)
+                # If raw gradients are not finite, skip optimizer and EMA
+                if not grads_finite:
+                    nonfinite_grad_batches += 1
+                    self.optimizer.zero_grad(set_to_none=True)
+                    if self.scaler.is_enabled():
+                        self.scaler.update()
+                else:
+                    # Clip gradients if configured and re-check finiteness
+                    if self.config.grad_clip_norm > 0:
+                        torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.config.grad_clip_norm)
+                        for p in self.model.parameters():
+                            if p.grad is not None:
+                                if not bool(torch.isfinite(p.grad).all().item()):
+                                    grads_finite = False
+                                    break
 
-                # Sync-free accumulation (detach keeps the graph released)
-                acc_loss += loss.detach().double()
-                acc_pred += outputs["pred_loss"].detach().double()
-                acc_aux += outputs["aux_loss"].detach().double()
-                acc_var += outputs["var_loss"].detach().double()
-                acc_cov += outputs["cov_loss"].detach().double()
-                acc_inv += outputs["inv_loss"].detach().double()
-                acc_keep += outputs["inv_keep_frac"].detach().double()
+                    if not grads_finite:
+                        nonfinite_grad_batches += 1
+                        self.optimizer.zero_grad(set_to_none=True)
+                        if self.scaler.is_enabled():
+                            self.scaler.update()
+                    else:
+                        if self.scaler.is_enabled():
+                            self.scaler.step(self.optimizer)
+                            self.scaler.update()
+                        else:
+                            self.optimizer.step()
+
+                        optimizer_steps += 1
+                        # EMA update ONLY upon executed optimizer step
+                        self.model.update_target_encoder(momentum=ema_momentum)
+
+                        # Sync-free accumulation (detach keeps the graph released)
+                        acc_loss += loss.detach().double()
+                        acc_pred += outputs["pred_loss"].detach().double()
+                        acc_aux += outputs["aux_loss"].detach().double()
+                        acc_var += outputs["var_loss"].detach().double()
+                        acc_cov += outputs["cov_loss"].detach().double()
+                        acc_inv += outputs["inv_loss"].detach().double()
+                        acc_keep += outputs["inv_keep_frac"].detach().double()
 
             if batch_idx < 5:
                 sample_reps.append(outputs["H_ctx_a"].detach().cpu())
 
             # Refresh displayed values at most every LOG_EVERY batches
             if batch_idx % LOG_EVERY == 0:
-                seen = max(1, batch_idx + 1 - skipped_steps)
+                seen = max(1, optimizer_steps)
                 snap = torch.stack([acc_loss, acc_pred, acc_aux, acc_var, acc_inv]).cpu() / seen
                 snap_list = snap.tolist()
                 disp = {"loss": snap_list[0], "pred": snap_list[1], "aux": snap_list[2],
@@ -454,18 +501,30 @@ class CrossConditionTrainer:
                 "lr": f"{lr:.2e}",
             })
 
-        denom = max(1, seen_batches - skipped_steps)
-        avg_loss = (acc_loss / denom).item()
-        avg_pred = (acc_pred / denom).item()
-        avg_aux = (acc_aux / denom).item()
-        avg_var = (acc_var / denom).item()
-        avg_cov = (acc_cov / denom).item()
-        avg_inv = (acc_inv / denom).item()
-        avg_keep = (acc_keep / denom).item()
+        epoch_valid = bool(optimizer_steps > 0)
+        if epoch_valid:
+            denom = optimizer_steps
+            avg_loss = (acc_loss / denom).item()
+            avg_pred = (acc_pred / denom).item()
+            avg_aux = (acc_aux / denom).item()
+            avg_var = (acc_var / denom).item()
+            avg_cov = (acc_cov / denom).item()
+            avg_inv = (acc_inv / denom).item()
+            avg_keep = (acc_keep / denom).item()
+        else:
+            avg_loss = float("nan")
+            avg_pred = float("nan")
+            avg_aux = float("nan")
+            avg_var = float("nan")
+            avg_cov = float("nan")
+            avg_inv = float("nan")
+            avg_keep = float("nan")
 
-        if skipped_steps:
-            msg = (f"[WARN] Epoch {epoch:02d}: skipped {skipped_steps}/{seen_batches} "
-                   f"batches with non-finite loss (weights kept from the last good step)")
+        skipped_total = nonfinite_loss_batches + nonfinite_grad_batches
+        if skipped_total > 0:
+            msg = (f"[WARN] Epoch {epoch:02d}: skipped {skipped_total}/{attempted_batches} batches "
+                   f"(loss nonfinite: {nonfinite_loss_batches}, grad nonfinite: {nonfinite_grad_batches}, "
+                   f"opt steps: {optimizer_steps})")
             if self.logger:
                 self.logger.info(msg)
             else:
@@ -492,6 +551,11 @@ class CrossConditionTrainer:
             "inv_keep_frac": avg_keep,
             "effective_rank": svd_res["effective_rank"],
             "lr": lr,
+            "attempted_batches": attempted_batches,
+            "nonfinite_loss_batches": nonfinite_loss_batches,
+            "nonfinite_grad_batches": nonfinite_grad_batches,
+            "optimizer_steps": optimizer_steps,
+            "epoch_valid": epoch_valid,
         }
 
     def _recover_best_state(self, warmup_epochs: int):
@@ -625,6 +689,7 @@ class CrossConditionTrainer:
         ckpt_dir = self.logger.checkpoint_dir if self.logger else self.config.checkpoint_dir
         viz_dir = self.logger.visualizations_dir if self.logger else self.config.visualizations_dir
         best_ckpt_path = os.path.join(ckpt_dir, "best_cross_condition_jepa.pt") if ckpt_dir else "best_cross_condition_jepa.pt"
+        consecutive_invalid_epochs = 0
 
         for epoch in range(self.start_epoch, total_epochs + 1):
             if hasattr(dataset, "set_epoch"):
@@ -664,11 +729,16 @@ class CrossConditionTrainer:
                     f" | Gap: {_gap:+.4f}"
                 )
 
+            tot_val = epoch_metrics["total_loss"]
+            loss_str = "NaN" if math.isnan(tot_val) else f"{tot_val:.4f}"
+            pred_val = epoch_metrics["pred_loss"]
+            pred_str = "NaN" if math.isnan(pred_val) else f"{pred_val:.4f}"
             summary_msg = (
                 f"[Summary Epoch {epoch:02d}/{total_epochs:02d}] "
-                f"Loss: {epoch_metrics['total_loss']:.4f} | "
-                f"Pred: {epoch_metrics['pred_loss']:.4f}{val_info} | "
+                f"Loss: {loss_str} | "
+                f"Pred: {pred_str}{val_info} | "
                 f"R_eff: {epoch_metrics['effective_rank']:.1f}D | "
+                f"OptSteps: {epoch_metrics.get('optimizer_steps', 0)}/{epoch_metrics.get('attempted_batches', 0)} | "
                 f"LR: {epoch_metrics['lr']:.2e}"
             )
             if self.logger:
@@ -678,6 +748,40 @@ class CrossConditionTrainer:
                 print(summary_msg, flush=True)
 
             # Checkpoint best model & Early Stopping Evaluation
+            # Invalid epoch guard: if 0 optimizer steps executed, epoch cannot save best.
+            if not epoch_metrics.get("epoch_valid", True):
+                invalid_msg = f"  [!] Epoch {epoch:02d} is INVALID (0 optimizer steps executed). Best-save blocked."
+                if self.logger:
+                    self.logger.info(invalid_msg)
+                else:
+                    print(invalid_msg, flush=True)
+
+                consecutive_invalid_epochs += 1
+                if ckpt_dir:
+                    latest_invalid_path = os.path.join(ckpt_dir, "latest_cross_condition_jepa.pt")
+                    torch.save({
+                        "epoch": epoch,
+                        "model_state_dict": self.model.state_dict(),
+                        "optimizer_state_dict": self.optimizer.state_dict(),
+                        "scaler_state_dict": self.scaler.state_dict(),
+                        "patience_counter": patience_counter,
+                        "config": self.config,
+                        "metrics": epoch_metrics,
+                        "history": self.history,
+                        "invalid_reason": "zero_optimizer_steps",
+                    }, latest_invalid_path)
+
+                max_consecutive_invalid = max(1, getattr(self.config, "max_consecutive_invalid_epochs", 3))
+                if consecutive_invalid_epochs >= max_consecutive_invalid:
+                    stop_msg = f"\n[Early Termination at Epoch {epoch:02d}] Reached {consecutive_invalid_epochs} consecutive invalid epochs. Aborting."
+                    if self.logger:
+                        self.logger.info(stop_msg)
+                    else:
+                        print(stop_msg, flush=True)
+                    break
+                continue
+            else:
+                consecutive_invalid_epochs = 0
             # NOTE: all loss-based comparisons use VAL loss (self-conditioned
             # JEPA recon on held-out scans), never train loss. Train L1 drops
             # monotonically even while the model overfits condition drift, so

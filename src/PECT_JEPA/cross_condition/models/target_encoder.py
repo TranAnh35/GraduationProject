@@ -7,7 +7,10 @@ from typing import Optional
 import torch
 import torch.nn as nn
 from .context_encoder import ContextEncoder
-from ..configs.config import CrossConditionConfig
+try:
+    from ..configs.config import CrossConditionConfig
+except ImportError:  # Allow legacy top-level ``models.target_encoder`` imports.
+    from configs.config import CrossConditionConfig
 
 
 class TargetEncoder(nn.Module):
@@ -33,5 +36,6 @@ class TargetEncoder(nn.Module):
         self,
         target_tokens: torch.Tensor,
         target_pos: torch.Tensor,
+        cond_scale: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        return self.encoder(target_tokens, target_pos)
+        return self.encoder(target_tokens, target_pos, cond_scale=cond_scale)

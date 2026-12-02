@@ -1,4 +1,8 @@
 """
+Historical evaluation entry point. New controlled experiments use
+run_pipeline.py and the campaign protocol manifest. Preserve this module for
+replay of existing checkpoints/results; do not mix its metrics with campaigns.
+
 Official Downstream Evaluation Suite for Cross-Condition PECT-JEPA.
 
 Strict Global Readout Protocol:
@@ -65,7 +69,17 @@ from src.PECT_JEPA.cross_condition.downstream.test_time_adaptation import (
     TestTimeSelfCalibrator,
 )
 from src.PECT_JEPA.cross_condition.evaluation.cscan_extractor import CScanFeatureExtractor
-from src.PECT_JEPA.cross_condition.evaluation.downstream_benchmarks import DownstreamBenchmarkSuite
+from src.PECT_JEPA.cross_condition.utils.manifest_utils import (
+    compute_sha256,
+    normalize_rel_path,
+    build_protocol_manifest,
+    canonical_file_identity,
+)
+from src.PECT_JEPA.cross_condition.evaluation.downstream_benchmarks import (
+    DownstreamBenchmarkSuite,
+    compute_roc_recall_at_fpr,
+    compute_cad_instance_sizing,
+)
 from src.PECT_JEPA.cross_condition.evaluation.raw_signal_features import (
     extract_cscan_raw_features,
     extract_all_raw_heatmaps,
@@ -175,6 +189,9 @@ def parse_args():
     parser.add_argument("--skip_tta", dest="skip_tta", nargs="?", const=True, type=lambda v: v.lower() == "true" if isinstance(v, str) else bool(v), default=False, help="Skip canonical Test-Time Adaptation (TTA)")
     parser.add_argument("--tta_trim_ratio", type=float, default=0.75, help="Trim ratio for background statistics in TTA (default 0.75)")
     parser.add_argument("--tta_shrinkage", type=float, default=1e-2, help="Diagonal loading shrinkage eps for TTA whitening matrix (default 1e-2)")
+    parser.add_argument("--oracle_mahalanobis", type=lambda v: v.lower() == "true", default=False, help="Enable legacy GT-conditioned oracle Mahalanobis diagnostic (default OFF)")
+    parser.add_argument("--allow_legacy_readout", type=lambda v: v.lower() == "true", default=False, help="Allow loading legacy readout bundle lacking provenance metadata (default OFF)")
+    parser.add_argument("--readout_fit_scope", type=str, default="train", choices=["train", "base_refit"], help="Expected fit scope of readout bundle")
     # Backward compatibility flags (aliased to TTA control)
     parser.add_argument("--skip_domain_adaptation", "--skip_uda", dest="skip_domain_adaptation", nargs="?", const=True, type=lambda v: v.lower() == "true" if isinstance(v, str) else bool(v), default=False, help="[Deprecated alias for --skip_tta]")
     parser.add_argument("--eval_domain_adaptation", "--run_uda", dest="eval_domain_adaptation", type=lambda v: v.lower() == "true" if isinstance(v, str) else bool(v), default=True, help="[Deprecated alias for --eval_tta]")
@@ -558,6 +575,178 @@ def evaluate_canonical_test_time_adaptation(
     return shift_results
 
 
+def validate_readout_bundle(
+    bundle: dict,
+    args,
+    curr_ckpt_sha256: str,
+    splits: dict,
+    root_dir: Optional[str] = None,
+    expected_feature_definition: Optional[str] = None,
+    expected_topology_cfg: Optional[Dict[str, Any]] = None,
+) -> bool:
+    """Enforce strict fit scope, checkpoint match, data isolation, and recipe verification on readout bundles."""
+    readout_cfg = bundle.get("readout_config", {})
+    bundle_ckpt_sha256 = readout_cfg.get("checkpoint_sha256")
+    bundle_split_mode = readout_cfg.get("split_mode")
+    bundle_fit_scope = readout_cfg.get("readout_fit_scope")
+    bundle_fit_files = readout_cfg.get("fit_files")
+    schema_version = str(readout_cfg.get("schema_version", bundle.get("schema_version", "1.0.0")))
+    is_modern = (schema_version >= "2.0.0" or "schema_version" in readout_cfg)
+
+    if not bundle_ckpt_sha256 or not bundle_split_mode or not bundle_fit_scope or not bundle_fit_files:
+        if not getattr(args, "allow_legacy_readout", False):
+            raise ValueError(
+                f"Readout bundle lacks required provenance metadata (checkpoint hash/split mode/fit scope/fit files). "
+                f"To evaluate legacy unverified readouts, specify --allow_legacy_readout=True."
+            )
+        print("  [WARN] Bundle lacks provenance metadata; marked as provenance_unverified=True")
+        return True  # unverified
+
+    # Modern bundles must contain complete recipe metadata
+    if is_modern:
+        required_recipe_fields = [
+            "self_calibration",
+            "tta_trim_ratio",
+            "tta_shrinkage",
+            "feature_definition",
+            "topology_cfg",
+        ]
+        missing_fields = [f for f in required_recipe_fields if f not in readout_cfg]
+        if missing_fields:
+            if not getattr(args, "allow_legacy_readout", False):
+                raise ValueError(
+                    f"Modern readout bundle (schema {schema_version}) requires complete recipe metadata. "
+                    f"Missing mandatory fields: {missing_fields}"
+                )
+            print(f"  [WARN] Modern bundle missing recipe fields {missing_fields}; marked unverified.")
+            return True
+
+    if curr_ckpt_sha256 and bundle_ckpt_sha256 != curr_ckpt_sha256:
+        raise ValueError(
+            f"Checkpoint mismatch! Bundle was trained on checkpoint {bundle_ckpt_sha256[:10]}... "
+            f"but evaluate is running on {curr_ckpt_sha256[:10]}..."
+        )
+
+    if hasattr(args, "split_mode") and bundle_split_mode != args.split_mode:
+        raise ValueError(
+            f"Split mode mismatch! Bundle was trained with split_mode='{bundle_split_mode}' "
+            f"but evaluate is running with split_mode='{args.split_mode}'"
+        )
+
+    expected_scope = getattr(args, "readout_fit_scope", "train")
+    if bundle_fit_scope != expected_scope:
+        raise ValueError(
+            f"Readout fit scope mismatch! Bundle was trained with scope='{bundle_fit_scope}' "
+            f"but evaluate requested scope='{expected_scope}'"
+        )
+
+    # Calibration & Recipe verification
+    if "self_calibration" in readout_cfg and hasattr(args, "self_calibration"):
+        if bool(readout_cfg["self_calibration"]) != bool(args.self_calibration):
+            raise ValueError(
+                f"Calibration recipe mismatch! Bundle has self_calibration={readout_cfg['self_calibration']} "
+                f"but evaluate requested self_calibration={args.self_calibration}"
+            )
+    elif is_modern and hasattr(args, "self_calibration"):
+        raise ValueError("Missing self_calibration in modern readout bundle")
+
+    if "tta_trim_ratio" in readout_cfg and hasattr(args, "tta_trim_ratio"):
+        if abs(float(readout_cfg["tta_trim_ratio"]) - float(args.tta_trim_ratio)) > 1e-4:
+            raise ValueError(
+                f"Calibration recipe mismatch! Bundle has tta_trim_ratio={readout_cfg['tta_trim_ratio']} "
+                f"but evaluate requested tta_trim_ratio={args.tta_trim_ratio}"
+            )
+    elif is_modern and hasattr(args, "tta_trim_ratio"):
+        raise ValueError("Missing tta_trim_ratio in modern readout bundle")
+
+    if "tta_shrinkage" in readout_cfg and hasattr(args, "tta_shrinkage"):
+        if abs(float(readout_cfg["tta_shrinkage"]) - float(args.tta_shrinkage)) > 1e-4:
+            raise ValueError(
+                f"Calibration recipe mismatch! Bundle has tta_shrinkage={readout_cfg['tta_shrinkage']} "
+                f"but evaluate requested tta_shrinkage={args.tta_shrinkage}"
+            )
+    elif is_modern and hasattr(args, "tta_shrinkage"):
+        raise ValueError("Missing tta_shrinkage in modern readout bundle")
+
+    # Feature definition verification
+    exp_feat = expected_feature_definition or getattr(args, "feature_definition", None)
+    if exp_feat and "feature_definition" in readout_cfg:
+        if readout_cfg["feature_definition"] != exp_feat:
+            raise ValueError(
+                f"Feature definition mismatch! Bundle was trained on '{readout_cfg['feature_definition']}' "
+                f"but evaluator expected '{exp_feat}'"
+            )
+
+    # Topology verification
+    exp_topo = expected_topology_cfg or getattr(args, "topology_cfg", None)
+    if exp_topo and "topology_cfg" in readout_cfg:
+        b_topo = readout_cfg["topology_cfg"]
+        if "star_radii" in exp_topo and "star_radii" in b_topo:
+            if list(b_topo["star_radii"]) != list(exp_topo["star_radii"]):
+                raise ValueError(
+                    f"Topology star_radii mismatch! Bundle has {b_topo['star_radii']} "
+                    f"but evaluator expected {exp_topo['star_radii']}"
+                )
+
+    # Validate fit files against canonical splits using authoritative canonical identities
+    r_dir = root_dir or ROOT_DIR
+    canon_fit = {canonical_file_identity(f, r_dir) for f in bundle_fit_files}
+    canon_train = {canonical_file_identity(f, r_dir) for f in splits.get("train", [])}
+    canon_val = {canonical_file_identity(f, r_dir) for f in splits.get("val", [])}
+    canon_test = {canonical_file_identity(f, r_dir) for f in splits.get("test", [])}
+    all_canon = canon_train | canon_val | canon_test
+
+    foreign = canon_fit - all_canon
+    if foreign:
+        raise ValueError(
+            f"Protocol violation! Readout bundle was fitted on foreign files not in canonical dataset: {foreign}"
+        )
+
+    if expected_scope == "train":
+        leaked_val = canon_fit & canon_val
+        if leaked_val:
+            raise ValueError(
+                f"Protocol violation! Readout bundle in 'train' scope was fitted on {len(leaked_val)} "
+                f"validation files: {leaked_val}"
+            )
+        leaked_test = canon_fit & canon_test
+        if leaked_test:
+            raise ValueError(
+                f"Protocol violation! Readout bundle in 'train' scope was fitted on {len(leaked_test)} "
+                f"test files: {leaked_test}"
+            )
+        if len(canon_train) > 0:
+            if not canon_fit.issubset(canon_train):
+                raise ValueError(
+                    f"Protocol violation! Readout bundle in 'train' scope is not a subset of canonical train split: "
+                    f"{canon_fit - canon_train}"
+                )
+            if len(canon_fit) < len(canon_train):
+                is_declared = bool(
+                    readout_cfg.get("declared_subset", False)
+                    or readout_cfg.get("manifest_subset", False)
+                )
+                if not is_declared:
+                    raise ValueError(
+                        f"Protocol violation! Undeclared fit subset in 'train' scope: bundle was fitted on "
+                        f"{len(canon_fit)} files, but canonical train has {len(canon_train)} files. "
+                        f"Fit subsets must be explicitly declared via declared_subset=True."
+                    )
+    elif expected_scope == "base_refit":
+        test_leaked = canon_fit & canon_test
+        if test_leaked:
+            raise ValueError(
+                f"Protocol violation! Readout bundle in 'base_refit' scope was fitted on test files: {test_leaked}"
+            )
+        if len(canon_train | canon_val) > 0 and not canon_fit.issubset(canon_train | canon_val):
+            raise ValueError(
+                f"Protocol violation! Readout bundle in 'base_refit' scope is not a subset of train+val split: "
+                f"{canon_fit - (canon_train | canon_val)}"
+            )
+
+    return False  # verified
+
+
 def main():
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -658,6 +847,18 @@ def main():
     if downstream_dir is not None and os.path.exists(os.path.join(downstream_dir, "standard_probes.joblib")):
         print(f"  [INFO] Loading pre-trained downstream models from: {downstream_dir}")
         bundle = joblib.load(os.path.join(downstream_dir, "standard_probes.joblib"))
+        readout_cfg = bundle.get("readout_config", {})
+        bundle_ckpt_sha256 = readout_cfg.get("checkpoint_sha256")
+        bundle_split_mode = readout_cfg.get("split_mode")
+        curr_ckpt_sha256 = compute_sha256(ckpt_path) if os.path.isfile(ckpt_path) else None
+
+        provenance_unverified = validate_readout_bundle(
+            bundle=bundle,
+            args=args,
+            curr_ckpt_sha256=curr_ckpt_sha256,
+            splits=splits,
+        )
+
         raw_det = bundle.get("raw_detection", bundle.get("detection"))
         raw_size = bundle.get("raw_sizing", bundle.get("sizing"))
         tta_det = bundle.get("tta_detection", None)
@@ -673,6 +874,8 @@ def main():
             "tta_scaler_det": tta_det.scaler if tta_det else (raw_det.scaler if raw_det else None),
             "tta_lr_probe": tta_det.linear_probe if tta_det else (raw_det.linear_probe if raw_det else None),
             "tta_mlp_probe": tta_det.mlp_probe if tta_det else (raw_det.mlp_probe if raw_det else None),
+            "provenance_unverified": provenance_unverified,
+            "readout_fit_scope": readout_cfg.get("readout_fit_scope", "unknown"),
         }
         if raw_size is not None:
             global_readouts["scaler_size"] = raw_size.scaler
@@ -884,11 +1087,18 @@ def main():
                 readouts=tta_readouts_view, features=latents_tta, labels=gt_mask
             )
 
-            # B) Unsupervised Mahalanobis Distance
-            anom_res = suite.compute_anomaly_detection_metrics(latents=latents, ground_truth_mask=gt_mask)
+            # B) Unsupervised Mahalanobis Distance (Deployable + optional Oracle)
+            anom_res = suite.compute_anomaly_detection_metrics(
+                latents=latents,
+                ground_truth_mask=gt_mask,
+                oracle=bool(args.oracle_mahalanobis),
+                keep_q=args.tta_trim_ratio,
+                eps=args.tta_shrinkage,
+            )
 
-            # TASK 2: Defect Sizing Hurdle Protocol
-            sizing_res = {"r2_score": 0.0, "mae_mm": 0.0, "rmse_mm": 0.0, "y_true": np.array([]), "y_pred": np.array([])}
+            # TASK 2: Defect Sizing Hurdle Protocol (Corrosion with valid target only)
+            sizing_res = {"r2_score": None, "mae_mm": None, "rmse_mm": None, "y_true": np.array([]), "y_pred": np.array([])}
+            cad_res = {"object_count": 0, "mae_mm": None, "r2_score": None, "details": []}
             if specimen == "Corrosion" and corr_d_map is not None:
                 sizing_res = suite.evaluate_global_sizing(
                     readouts=global_readouts,
@@ -896,6 +1106,9 @@ def main():
                     size_map=corr_d_map,
                     focus_defects_only=True,
                 )
+                corr_cfg = gt_masks.get("Corrosion", {}).get("config")
+                if corr_cfg is not None and "pred_map" in sizing_res:
+                    cad_res = compute_cad_instance_sizing(sizing_res["pred_map"], corr_cfg)
 
             # TASK 3: Segmentation IoU & Bounding Box Overlap Map (spatiotemporal_5x5 standard)
             seg_metrics = suite.benchmark_segmentation_iou(prob_map=prob_map, gt_mask=gt_mask)
@@ -927,6 +1140,12 @@ def main():
             dice_otsu = seg_metrics.get("dice_otsu", 0.0)
             f1_max = seg_metrics.get("dice_opt", seg_metrics.get("dice", 0.0))
 
+            # Diagnostic ROC properties (post-hoc curve evaluation; NOT fixed deployment thresholds)
+            diag_roc_rec_fpr1 = compute_roc_recall_at_fpr(gt_mask, prob_map, target_fpr=0.01)
+            diag_roc_rec_fpr5 = compute_roc_recall_at_fpr(gt_mask, prob_map, target_fpr=0.05)
+            diag_tta_roc_rec_fpr1 = compute_roc_recall_at_fpr(gt_mask, det_tta_res["prob_map"], target_fpr=0.01)
+            diag_tta_roc_rec_fpr5 = compute_roc_recall_at_fpr(gt_mask, det_tta_res["prob_map"], target_fpr=0.05)
+
             # Record metrics row
             row = {
                 "file": fname,
@@ -943,6 +1162,10 @@ def main():
                 "tta_lp_ap": det_tta_res["average_precision"],
                 "mlp_probe_auc": det_res["mlp_auc_roc"],
                 "mlp_probe_ap": det_res["mlp_average_precision"],
+                "unsup_mahalanobis_auc": anom_res["unsup_mahalanobis_auc_roc"],
+                "unsup_mahalanobis_ap": anom_res["unsup_mahalanobis_average_precision"],
+                "unsup_mahalanobis_cnr": anom_res["unsup_mahalanobis_cnr"],
+                # Legacy keys kept for backwards compatibility (mapped to unsupervised metric)
                 "mahalanobis_auc": anom_res["auc_roc"],
                 "mahalanobis_ap": anom_res["average_precision"],
                 "cnr": anom_res["cnr"],
@@ -960,10 +1183,23 @@ def main():
                 "sizing_r2": sizing_res["r2_score"],
                 "sizing_mae_mm": sizing_res["mae_mm"],
                 "sizing_rmse_mm": sizing_res["rmse_mm"],
+                "cad_sizing_r2": cad_res["r2_score"],
+                "cad_sizing_mae_mm": cad_res["mae_mm"],
+                "cad_sizing_count": cad_res["object_count"],
+                "diagnostic_roc_recall_at_fpr1": diag_roc_rec_fpr1,
+                "diagnostic_roc_recall_at_fpr5": diag_roc_rec_fpr5,
+                "diagnostic_tta_roc_recall_at_fpr1": diag_tta_roc_rec_fpr1,
+                "diagnostic_tta_roc_recall_at_fpr5": diag_tta_roc_rec_fpr5,
                 "feat_energy": round(E_feat, 1),
                 "energy_ratio": round(E_ratio, 3),
                 "regime_ood": is_ood_regime,
             }
+            if args.oracle_mahalanobis:
+                row.update({
+                    "oracle_mahalanobis_auc": anom_res.get("oracle_mahalanobis_auc_roc"),
+                    "oracle_mahalanobis_ap": anom_res.get("oracle_mahalanobis_average_precision"),
+                    "oracle_mahalanobis_cnr": anom_res.get("oracle_mahalanobis_cnr"),
+                })
             master_results.append(row)
 
             # Save task-specific visualizations
@@ -1154,9 +1390,14 @@ def main():
         dice = [r["segmentation_dice"] for r in rows]
         iou_otsu = [r.get("segmentation_iou_otsu", 0.0) for r in rows]
         dice_otsu = [r.get("segmentation_dice_otsu", 0.0) for r in rows]
-        sz_r2 = [r["sizing_r2"] for r in rows if r["specimen"] == "Corrosion"]
-        sz_mae = [r["sizing_mae_mm"] for r in rows if r["specimen"] == "Corrosion"]
-        return {
+        sz_r2 = [r["sizing_r2"] for r in rows if r.get("sizing_r2") is not None]
+        sz_mae = [r["sizing_mae_mm"] for r in rows if r.get("sizing_mae_mm") is not None]
+        cad_r2 = [r["cad_sizing_r2"] for r in rows if r.get("cad_sizing_r2") is not None]
+        cad_mae = [r["cad_sizing_mae_mm"] for r in rows if r.get("cad_sizing_mae_mm") is not None]
+        unsup_maha = [r["unsup_mahalanobis_auc"] for r in rows if "unsup_mahalanobis_auc" in r]
+        oracle_maha = [r["oracle_mahalanobis_auc"] for r in rows if r.get("oracle_mahalanobis_auc") is not None]
+
+        stats_dict = {
             "count": len(rows),
             "linear_probe_auc_mean": float(np.mean(lp_auc)),
             "linear_probe_auc_std": float(np.std(lp_auc)),
@@ -1165,6 +1406,7 @@ def main():
             "tta_lp_auc_mean": float(np.mean(tta_lp_auc)),
             "tta_lp_auc_std": float(np.std(tta_lp_auc)),
             "tta_lp_ap_mean": float(np.mean(tta_lp_ap)),
+            "unsup_mahalanobis_auc_mean": float(np.mean(unsup_maha)) if unsup_maha else float(np.mean(mahal_auc)),
             "mahalanobis_auc_mean": float(np.mean(mahal_auc)),
             "cnr_mean": float(np.mean(cnr)),
             "pod_rate_05_mean": float(np.mean(pod_05)),
@@ -1176,9 +1418,14 @@ def main():
             "segmentation_dice_mean": float(np.mean(dice)),
             "segmentation_iou_otsu_mean": float(np.mean(iou_otsu)),
             "segmentation_dice_otsu_mean": float(np.mean(dice_otsu)),
-            "sizing_r2_mean": float(np.mean(sz_r2)) if sz_r2 else 0.0,
-            "sizing_mae_mean": float(np.mean(sz_mae)) if sz_mae else 0.0,
+            "sizing_r2_mean": float(np.mean(sz_r2)) if len(sz_r2) > 0 else None,
+            "sizing_mae_mean": float(np.mean(sz_mae)) if len(sz_mae) > 0 else None,
+            "cad_sizing_r2_mean": float(np.mean(cad_r2)) if len(cad_r2) > 0 else None,
+            "cad_sizing_mae_mean": float(np.mean(cad_mae)) if len(cad_mae) > 0 else None,
         }
+        if oracle_maha:
+            stats_dict["oracle_mahalanobis_auc_mean"] = float(np.mean(oracle_maha))
+        return stats_dict
 
     def _effective_latent_dim(cfg) -> int:
         return int(cfg.embed_dim * 2)

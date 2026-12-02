@@ -39,6 +39,115 @@ from sklearn.exceptions import ConvergenceWarning
 warnings.filterwarnings("ignore", category=ConvergenceWarning)
 
 
+def compute_roc_recall_at_fpr(y_true: np.ndarray, y_score: np.ndarray, target_fpr: float = 0.01) -> float:
+    """
+    Computes recall (TPR) on the empirical ROC curve at a specific False Positive Rate.
+    Strictly marked as post-hoc diagnostic property of the ROC curve; NOT a deployable fixed threshold.
+    Valid pixels: y_true == 1 (positive) or y_true == 0 (negative). -1 is ignored.
+    """
+    from sklearn.metrics import roc_curve
+    flat_y_raw = y_true.reshape(-1)
+    flat_s_raw = y_score.reshape(-1).astype(float)
+    valid = (flat_y_raw == 1) | (flat_y_raw == 0)
+    if not np.any(valid):
+        return 0.0
+    flat_y = flat_y_raw[valid].astype(int)
+    flat_s = flat_s_raw[valid]
+    if len(np.unique(flat_y)) < 2:
+        return 0.0
+    fpr, tpr, _ = roc_curve(flat_y, flat_s)
+    idx = np.where(fpr <= target_fpr)[0]
+    if len(idx) == 0:
+        return 0.0
+    return round(float(tpr[idx[-1]]), 4)
+
+
+def compute_cad_instance_sizing(
+    pred_size_map: np.ndarray,
+    flaw_config: Dict[str, Any],
+    margin_px: int = 2,
+) -> Dict[str, Any]:
+    """
+    Computes instance-level sizing on Corrosion defect instances:
+    For each known CAD flaw, computes median predicted diameter within its circular ROI.
+    Returns:
+        dict with object_count, true_diameters, pred_diameters, mae_mm, r2_score.
+    """
+    if pred_size_map is None or flaw_config is None or "features" not in flaw_config:
+        return {"object_count": 0, "mae_mm": None, "r2_score": None, "details": []}
+
+    H, W = pred_size_map.shape[:2]
+    features = flaw_config.get("features", [])
+    y_true_list = []
+    y_pred_list = []
+    details = []
+
+    for feat in features:
+        depth = feat.get("depth")
+        kind = str(feat.get("kind", "")).lower()
+        if depth is not None:
+            try:
+                is_def = float(depth) > 0.0
+            except (ValueError, TypeError):
+                is_def = False
+        else:
+            is_def = ("corrosion" in kind or "defect" in kind) and ("only" not in kind)
+
+        if not is_def:
+            continue
+
+        dia = float(feat.get("diameter", 0.0) or 0.0)
+        if dia <= 0.0:
+            continue
+
+        if feat.get("corrosionX") is not None and feat.get("corrosionY") is not None:
+            cx = float(feat["corrosionX"])
+            cy = float(feat["corrosionY"])
+        elif feat.get("x") is not None and feat.get("y") is not None:
+            cx = float(feat["x"])
+            cy = float(feat["y"])
+        else:
+            continue
+
+        rad = max(2.0, dia / 2.0) + margin_px
+        r0 = max(0, int(np.floor(cy - rad)))
+        r1 = min(H, int(np.ceil(cy + rad + 1)))
+        c0 = max(0, int(np.floor(cx - rad)))
+        c1 = min(W, int(np.ceil(cx + rad + 1)))
+
+        if r1 <= r0 or c1 <= c0:
+            continue
+
+        patch = pred_size_map[r0:r1, c0:c1]
+        grid_r, grid_c = np.mgrid[r0:r1, c0:c1]
+        in_circle = ((grid_r - cy) ** 2 + (grid_c - cx) ** 2) <= (rad ** 2)
+        vals = patch[in_circle] if np.any(in_circle) else patch.reshape(-1)
+        med_val = float(np.median(vals)) if len(vals) > 0 else 0.0
+
+        y_true_list.append(dia)
+        y_pred_list.append(med_val)
+        details.append({
+            "id": feat.get("id"),
+            "true_dia_mm": dia,
+            "pred_median_mm": round(med_val, 3),
+        })
+
+    if len(y_true_list) == 0:
+        return {"object_count": 0, "mae_mm": None, "r2_score": None, "details": []}
+
+    yt = np.array(y_true_list, dtype=np.float64)
+    yp = np.array(y_pred_list, dtype=np.float64)
+    mae = float(np.mean(np.abs(yt - yp)))
+    r2 = float(r2_score(yt, yp)) if len(yt) >= 2 and np.ptp(yt) > 1e-4 else None
+
+    return {
+        "object_count": len(yt),
+        "mae_mm": round(mae, 4),
+        "r2_score": round(r2, 4) if r2 is not None else None,
+        "details": details,
+    }
+
+
 def compute_otsu_threshold(values: np.ndarray, n_bins: int = 256) -> float:
     """
     Computes Otsu's optimal threshold on a 1D continuous array by maximizing
@@ -74,6 +183,161 @@ def compute_otsu_threshold(values: np.ndarray, n_bins: int = 256) -> float:
 
 HALO_RADIUS_PX = 2       # boundary ring excluded from readout fitting/mining
 HARD_NEG_PER_SCAN = 2000  # top P0 false alarms mined as hard negatives per scan
+
+
+def compute_unsup_mahalanobis_scores(
+    latents: np.ndarray,
+    keep_q: float = 0.75,
+    eps: float = 1e-2,
+    valid_mask: Optional[np.ndarray] = None,
+) -> np.ndarray:
+    """
+    Computes deployable unsupervised Mahalanobis distance scores without ground-truth labels.
+    Uses unsup_trimmed_bg_stats to estimate background mean and whitening matrix on the
+    keep_q fraction of lowest-energy valid pixels.
+
+    Distance metric definition:
+        D(z) = || (z - mu_bg) @ W_bg ||_2 (Euclidean norm in whitened space)
+    
+    Parameters:
+        latents: [H, W, D] or [N, D] array of continuous features
+        keep_q: fraction of lowest-energy samples used for background estimation (default 0.75)
+        eps: diagonal shrinkage parameter for whitening matrix (default 1e-2)
+        valid_mask: optional [H, W] or [N] boolean acquisition mask (independent of defect GT)
+
+    Returns:
+        [H, W] or [N] continuous anomaly distance scores (non-negative).
+    """
+    from ..downstream.test_time_adaptation import unsup_trimmed_bg_stats
+
+    orig_shape = latents.shape[:-1]
+    D = latents.shape[-1]
+    flat_z = np.nan_to_num(latents.reshape(-1, D).astype(np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    flat_valid = valid_mask.reshape(-1) if valid_mask is not None else None
+
+    mu_bg, W_bg = unsup_trimmed_bg_stats(flat_z, keep_q=keep_q, eps=eps, valid_mask=flat_valid)
+    whitened = (flat_z - mu_bg).dot(W_bg)
+    dist = np.linalg.norm(whitened, axis=-1)
+    dist = np.nan_to_num(dist, nan=0.0, posinf=0.0, neginf=0.0)
+    return dist.reshape(orig_shape)
+
+
+def compute_oracle_mahalanobis_scores(
+    latents: np.ndarray,
+    ground_truth_mask: np.ndarray,
+    eps: float = 1e-4,
+) -> np.ndarray:
+    """
+    Legacy Oracle diagnostic Mahalanobis distance: fits background mean and covariance
+    strictly on sound metal pixels as defined by CAD ground truth (flat_labels == 0).
+    Not deployable because it requires defect labels of the evaluated scan.
+    """
+    orig_shape = latents.shape[:-1]
+    D = latents.shape[-1]
+    flat_latents = np.nan_to_num(latents.reshape(-1, D).astype(np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+    flat_gt = ground_truth_mask.reshape(-1)
+
+    sound_idx = (flat_gt == 0)
+    z_sound = flat_latents[sound_idx]
+    if len(z_sound) < 2:
+        return np.zeros(orig_shape, dtype=np.float64)
+
+    mu_sound = np.mean(z_sound, axis=0)
+    cov_sound = np.cov(z_sound, rowvar=False) + np.eye(D) * eps
+    try:
+        inv_cov = np.linalg.pinv(cov_sound, hermitian=True)
+    except np.linalg.LinAlgError:
+        inv_cov = np.eye(D)
+
+    diff = flat_latents - mu_sound
+    dist_sq = np.sum((diff @ inv_cov) * diff, axis=-1)
+    dist = np.nan_to_num(np.sqrt(np.maximum(dist_sq, 0.0)), nan=0.0, posinf=0.0, neginf=0.0)
+    return dist.reshape(orig_shape)
+
+
+def evaluate_anomaly_scores(
+    scores: np.ndarray,
+    ground_truth_mask: np.ndarray,
+    valid_mask: Optional[np.ndarray] = None,
+    score_prefix: str = "unsup_mahalanobis",
+) -> Dict[str, Any]:
+    """
+    Evaluates classification performance (AUC-ROC, Average Precision, CNR) of an anomaly score.
+    Strict GT validity contract:
+      - 1: Defect (positive)
+      - 0: Sound metal / background (negative)
+      - -1: Ignore pixel (partial-volume boundary, invalid region, or masked-out)
+    Ignore pixels (-1 or NaN) are filtered out BEFORE computing classification metrics.
+    """
+    flat_scores = scores.reshape(-1)
+    flat_gt = ground_truth_mask.reshape(-1)
+
+    is_valid = (flat_gt == 1) | (flat_gt == 0)
+    if valid_mask is not None:
+        is_valid = is_valid & (valid_mask.reshape(-1).astype(bool))
+
+    n_total = len(flat_gt)
+    n_valid = int(np.sum(is_valid))
+    n_ignore = int(n_total - n_valid)
+
+    if n_valid == 0:
+        return {
+            f"{score_prefix}_auc_roc": None,
+            f"{score_prefix}_average_precision": None,
+            f"{score_prefix}_ap_chance": 0.0,
+            f"{score_prefix}_cnr": None,
+            f"{score_prefix}_n_valid": 0,
+            f"{score_prefix}_n_ignore": n_ignore,
+            f"{score_prefix}_n_positive": 0,
+            f"{score_prefix}_n_negative": 0,
+            f"{score_prefix}_has_both_classes": False,
+            "n_valid": 0,
+            "n_ignore": n_ignore,
+            "n_pos": 0,
+            "n_neg": 0,
+        }
+
+    y_eval = flat_gt[is_valid].astype(np.int64)
+    s_eval = flat_scores[is_valid]
+
+    n_pos = int(np.sum(y_eval == 1))
+    n_neg = int(np.sum(y_eval == 0))
+    has_both = (n_pos > 0) and (n_neg > 0)
+
+    if has_both:
+        auc = float(roc_auc_score(y_eval, s_eval))
+        ap = float(average_precision_score(y_eval, s_eval))
+        ap_chance = float(np.mean(y_eval))
+
+        s_def = s_eval[y_eval == 1]
+        s_snd = s_eval[y_eval == 0]
+        mu_d = float(np.mean(s_def))
+        mu_s = float(np.mean(s_snd))
+        var_d = float(np.var(s_def))
+        var_s = float(np.var(s_snd))
+        denom = max(1e-6, np.sqrt(0.5 * (var_d + var_s)))
+        cnr = float(abs(mu_d - mu_s) / denom)
+    else:
+        auc = None
+        ap = None
+        ap_chance = float(np.mean(y_eval)) if len(y_eval) > 0 else 0.0
+        cnr = None
+
+    return {
+        f"{score_prefix}_auc_roc": round(auc, 4) if auc is not None else None,
+        f"{score_prefix}_average_precision": round(ap, 4) if ap is not None else None,
+        f"{score_prefix}_ap_chance": round(ap_chance, 4),
+        f"{score_prefix}_cnr": round(cnr, 2) if cnr is not None else None,
+        f"{score_prefix}_n_valid": n_valid,
+        f"{score_prefix}_n_ignore": n_ignore,
+        f"{score_prefix}_n_positive": n_pos,
+        f"{score_prefix}_n_negative": n_neg,
+        f"{score_prefix}_has_both_classes": bool(has_both),
+        "n_valid": n_valid,
+        "n_ignore": n_ignore,
+        "n_pos": n_pos,
+        "n_neg": n_neg,
+    }
 
 
 def halo_ring(gt_mask: np.ndarray, radius: int = HALO_RADIUS_PX) -> np.ndarray:
@@ -354,7 +618,7 @@ class DownstreamBenchmarkSuite:
         """
         Evaluates frozen global detection probes on a scan's latents.
         """
-        orig_shape = features.shape[:2]
+        orig_shape = features.shape[:-1]
         flat_feats = features.reshape(-1, features.shape[-1]).astype(np.float32)
         flat_labels = labels.reshape(-1).astype(np.int64)
 
@@ -407,7 +671,7 @@ class DownstreamBenchmarkSuite:
         """
         Evaluates frozen global sizing probe on defect points.
         """
-        orig_shape = features.shape[:2]
+        orig_shape = features.shape[:-1]
         flat_feats = features.reshape(-1, features.shape[-1]).astype(np.float32)
         flat_size = size_map.reshape(-1).astype(np.float32)
 
@@ -664,6 +928,7 @@ class DownstreamBenchmarkSuite:
     @staticmethod
     def compute_otsu_threshold(values: np.ndarray, n_bins: int = 256) -> float:
         return compute_otsu_threshold(values, n_bins)
+        return compute_otsu_threshold(values, n_bins)
 
     @staticmethod
     def compute_instance_pod(
@@ -759,40 +1024,65 @@ class DownstreamBenchmarkSuite:
         self,
         latents: np.ndarray,
         ground_truth_mask: np.ndarray,
+        oracle: bool = False,
+        keep_q: float = 0.75,
+        eps: float = 1e-2,
+        valid_mask: Optional[np.ndarray] = None,
     ) -> Dict[str, Any]:
-        H, W, D = latents.shape
-        flat_latents = np.nan_to_num(latents.reshape(-1, D).astype(np.float64), nan=0.0, posinf=0.0, neginf=0.0)
-        flat_labels = (ground_truth_mask.reshape(-1) > 0.5).astype(np.int64)
+        """
+        Computes deployable unsupervised Mahalanobis metrics (no GT in score computation).
+        If oracle=True, additionally evaluates the legacy GT-conditioned Mahalanobis diagnostic.
+        """
+        # 1. Unsupervised deployable Mahalanobis score
+        unsup_scores = compute_unsup_mahalanobis_scores(
+            latents=latents,
+            keep_q=keep_q,
+            eps=eps,
+            valid_mask=valid_mask,
+        )
+        unsup_metrics = evaluate_anomaly_scores(
+            scores=unsup_scores,
+            ground_truth_mask=ground_truth_mask,
+            valid_mask=valid_mask,
+            score_prefix="unsup_mahalanobis",
+        )
 
-        sound_idx = (flat_labels == 0)
-        z_sound = flat_latents[sound_idx]
-        mu_sound = np.mean(z_sound, axis=0)
-        cov_sound = np.cov(z_sound, rowvar=False) + np.eye(D) * 1e-4
-        try:
-            inv_cov = np.linalg.pinv(cov_sound, hermitian=True)
-        except np.linalg.LinAlgError:
-            inv_cov = np.eye(D)
-
-        diff = flat_latents - mu_sound
-        dist_sq = np.sum((diff @ inv_cov) * diff, axis=-1)
-        dist = np.nan_to_num(np.sqrt(np.maximum(dist_sq, 0.0)), nan=0.0, posinf=0.0, neginf=0.0)
-
-        auc = float(roc_auc_score(flat_labels, dist))
-        ap = float(average_precision_score(flat_labels, dist))
-        ap_chance = float(np.mean(flat_labels))
-
-        dist_def = dist[flat_labels == 1]
-        dist_snd = dist[flat_labels == 0]
-        mu_d = np.mean(dist_def) if len(dist_def) > 0 else 0.0
-        mu_s = np.mean(dist_snd) if len(dist_snd) > 0 else 0.0
-        var_d = np.var(dist_def) if len(dist_def) > 0 else 0.0
-        var_s = np.var(dist_snd) if len(dist_snd) > 0 else 0.0
-        cnr = float(abs(mu_d - mu_s) / max(1e-6, np.sqrt(0.5 * (var_d + var_s))))
-
-        return {
-            "auc_roc": round(auc, 4),
-            "average_precision": round(ap, 4),
-            "ap_chance": round(ap_chance, 4),
-            "cnr": round(cnr, 2),
-            "anomaly_scores": dist.reshape(H, W),
+        res = {
+            # Deployable unsupervised keys
+            "unsup_mahalanobis_auc_roc": unsup_metrics["unsup_mahalanobis_auc_roc"],
+            "unsup_mahalanobis_average_precision": unsup_metrics["unsup_mahalanobis_average_precision"],
+            "unsup_mahalanobis_ap_chance": unsup_metrics["unsup_mahalanobis_ap_chance"],
+            "unsup_mahalanobis_cnr": unsup_metrics["unsup_mahalanobis_cnr"],
+            "anomaly_scores": unsup_scores,
+            # Backward compatibility aliases (explicitly mapped to unsupervised estimator)
+            "auc_roc": unsup_metrics["unsup_mahalanobis_auc_roc"],
+            "average_precision": unsup_metrics["unsup_mahalanobis_average_precision"],
+            "ap_chance": unsup_metrics["unsup_mahalanobis_ap_chance"],
+            "cnr": unsup_metrics["unsup_mahalanobis_cnr"],
+            "bg_estimation_source": "unsupervised_trimmed_bg_stats",
+            "metric_schema": "1.0.0",
         }
+
+        # 2. Optional Oracle Diagnostic
+        if oracle:
+            oracle_scores = compute_oracle_mahalanobis_scores(
+                latents=latents,
+                ground_truth_mask=ground_truth_mask,
+                eps=1e-4,
+            )
+            oracle_metrics = evaluate_anomaly_scores(
+                scores=oracle_scores,
+                ground_truth_mask=ground_truth_mask,
+                valid_mask=valid_mask,
+                score_prefix="oracle_mahalanobis",
+            )
+            res.update({
+                "oracle_mahalanobis_auc_roc": oracle_metrics["oracle_mahalanobis_auc_roc"],
+                "oracle_mahalanobis_average_precision": oracle_metrics["oracle_mahalanobis_average_precision"],
+                "oracle_mahalanobis_ap_chance": oracle_metrics["oracle_mahalanobis_ap_chance"],
+                "oracle_mahalanobis_cnr": oracle_metrics["oracle_mahalanobis_cnr"],
+                "oracle_anomaly_scores": oracle_scores,
+                "oracle_bg_estimation_source": "gt_sound_oracle",
+            })
+
+        return res
