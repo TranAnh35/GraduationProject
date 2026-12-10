@@ -29,10 +29,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 try:
-    from ..configs.config import CrossConditionConfig
+    from ..configs.config import TOKENIZER_ARCHITECTURES, CrossConditionConfig
     from ..data.topologies import get_spatial_topology_offsets
 except ImportError:  # Allow legacy top-level ``models.tokenizer`` imports.
-    from configs.config import CrossConditionConfig
+    from configs.config import TOKENIZER_ARCHITECTURES, CrossConditionConfig
     from data.topologies import get_spatial_topology_offsets
 
 
@@ -118,7 +118,7 @@ class DualDomainTokenizer(nn.Module):
             self.freq_sub_norm = nn.LayerNorm(self.freq_dim)
             self.time_proj = nn.Linear(self.temporal_samples, self.rtf_time_dim)
             self.freq_proj = nn.Linear(self.num_harmonics * 5 + 2, self.freq_dim)
-        else:
+        elif self.tokenizer_arch == "linear":
             self.conv_k3 = None
             self.conv_k7 = None
             self.conv_k15 = None
@@ -131,6 +131,13 @@ class DualDomainTokenizer(nn.Module):
 
             # 2. Spectral branch: phase [K] + log-mag [K] + phase_gated [K] + centroid + spread
             freq_input_dim = self.num_harmonics * 3 + 2
+        else:
+            # No silent fallback: an unknown arch used to build the legacy stem while
+            # the run config claimed a different architecture.
+            raise ValueError(
+                f"tokenizer_arch={self.tokenizer_arch!r} is not implemented; "
+                f"expected one of {sorted(TOKENIZER_ARCHITECTURES)}"
+            )
 
         if self.tokenizer_arch != "wiener_rtf_hybrid":
             self.energy_proj = None

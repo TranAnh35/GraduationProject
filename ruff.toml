@@ -1,0 +1,22 @@
+# Static analysis policy for PECT-JEPA (layer 2 of the correctness stack).
+#
+# Only the two pyflakes classes that always indicate a *bug* are gated:
+#   F821 undefined-name        - a name that does not exist (unresolvable annotation,
+#                                latent NameError on a rare branch)
+#   F811 redefined-while-unused - a second definition silently shadowing the first
+#
+# Deliberately NOT gated yet (backlog, reported but not enforced):
+#   F401 unused-import  ~89   - most are `__init__` re-exports; a bulk `--fix` would
+#                               delete imports that callers use through the package
+#   F841 unused-variable ~28  - dead computations, but several sit in analysis code
+#                               kept for provenance
+# Run them with:  python -m ruff check --select F401,F841 --no-cache src tests
+#
+# Whole-repo type checking (mypy) is intentionally absent: 28k LOC of numpy/torch
+# numerical code with no stubs returns little signal per unit of ignore-comments.
+
+target-version = "py310"
+line-length = 120
+
+[lint]
+select = ["F821", "F811"]

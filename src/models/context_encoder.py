@@ -4,9 +4,7 @@ Encodes visible context probes from Condition A using Pre-LN Transformer blocks.
 """
 
 from typing import Optional
-from typing import Optional
 import torch
-from typing import Optional
 import torch.nn as nn
 from .attention import TransformerBlock
 try:

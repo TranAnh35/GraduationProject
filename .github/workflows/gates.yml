@@ -1,0 +1,36 @@
+# First CI in this repository: the CPU-only, data-free subset of the local gate.
+#
+# Why not everything: the full suite needs 27.9 GB of TDMS data, a CUDA box and a
+# hard-coded conda interpreter, so it cannot be hermetic in a hosted runner. What
+# *can* run on every push is the entire static layer plus the tests that need no
+# data: doc/link/budget lints, import boundaries, the Lean<->code contracts and the
+# metric differential tests.
+#
+# `AGENTS.md` is git-ignored in this checkout, so tests that assert it exists and
+# the doc-link lint (whose only target it is) stay local by design.
+name: gates
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install runtime deps for the fast subset
+        run: pip install --quiet numpy scipy scikit-learn rich nptdms ruff
+      - name: Static gates
+        run: |
+          python audit/lint_doc_budget.py
+          python audit/lint_import_boundaries.py --root .
+          python -m ruff check --no-cache src tests audit knowledge
+      - name: Fast tests (no data, no torch)
+        run: |
+          python -m unittest discover -s tests -p 'test_import_boundaries.py'
+          python -m unittest discover -s tests -p 'test_proof_contracts.py'
+          python -m unittest discover -s tests -p 'test_metric_differential.py'

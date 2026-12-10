@@ -17,6 +17,17 @@ from dataclasses import dataclass
 from typing import Optional, Tuple
 
 
+# Closed value sets for the architecture switches (EXP-72 / Gate 2). Without them a
+# typo is undetectable: `DualDomainTokenizer` falls through to the legacy 'linear'
+# stem and `CrossConditionJEPA` to 'mean' pooling, so a run *named* `multiscale_conv`
+# silently trains the legacy model and still reports numbers. Keep in sync with
+# train.py's argparse `choices` and with the branches that consume the value.
+TOKENIZER_ARCHITECTURES = frozenset(
+    {"linear", "multiscale_conv", "wiener_rtf", "wiener_rtf_hybrid"}
+)
+SPATIAL_POOL_MODES = frozenset({"mean", "radial", "center_diff_r3"})
+
+
 @dataclass
 class CrossConditionConfig:
     # Experiment metadata
@@ -133,3 +144,16 @@ class CrossConditionConfig:
     checkpoint_dir: Optional[str] = None
     eval_dir: Optional[str] = None
     visualizations_dir: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        """Reject unimplemented architecture switches at construction time."""
+        if self.tokenizer_arch not in TOKENIZER_ARCHITECTURES:
+            raise ValueError(
+                f"tokenizer_arch={self.tokenizer_arch!r} is not implemented; "
+                f"expected one of {sorted(TOKENIZER_ARCHITECTURES)}"
+            )
+        if self.spatial_pool_mode not in SPATIAL_POOL_MODES:
+            raise ValueError(
+                f"spatial_pool_mode={self.spatial_pool_mode!r} is not implemented; "
+                f"expected one of {sorted(SPATIAL_POOL_MODES)}"
+            )
