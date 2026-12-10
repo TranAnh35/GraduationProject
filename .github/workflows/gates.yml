@@ -1,13 +1,20 @@
-# First CI in this repository: the CPU-only, data-free subset of the local gate.
+# First CI in this repository: the data-free subset of the local gate.
 #
 # Why not everything: the full suite needs 27.9 GB of TDMS data, a CUDA box and a
 # hard-coded conda interpreter, so it cannot be hermetic in a hosted runner. What
-# *can* run on every push is the entire static layer plus the tests that need no
+# *can* run on every push is the whole static layer plus the tests that need no
 # data: doc/link/budget lints, import boundaries, the Lean<->code contracts and the
 # metric differential tests.
 #
-# `AGENTS.md` is git-ignored in this checkout, so tests that assert it exists and
+# torch is installed (CPU wheel) only because `src/data/__init__.py` imports the
+# paired dataset eagerly; `src.data.waveform_io` alone would not need it.
+#
+# `AGENTS.md` is git-ignored in this checkout, so the tests that assert it exists and
 # the doc-link lint (whose only target it is) stay local by design.
+#
+# Reading the result from a terminal (needs an authenticated gh):
+#   gh run list -L 3
+#   gh run view <run-id> --log-failed
 name: gates
 
 on:
@@ -22,14 +29,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
-      - name: Install runtime deps for the fast subset
-        run: pip install --quiet numpy scipy scikit-learn rich nptdms ruff
+      - name: Install deps for the fast subset
+        run: |
+          pip install --quiet numpy scipy scikit-learn rich nptdms ruff
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
       - name: Static gates
         run: |
           python audit/lint_doc_budget.py
           python audit/lint_import_boundaries.py --root .
           python -m ruff check --no-cache src tests audit knowledge
-      - name: Fast tests (no data, no torch)
+      - name: Fast tests (no data, no GPU)
         run: |
           python -m unittest discover -s tests -p 'test_import_boundaries.py'
           python -m unittest discover -s tests -p 'test_proof_contracts.py'

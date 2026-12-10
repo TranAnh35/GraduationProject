@@ -254,7 +254,7 @@ def compute_cdan_step(
     target_rng_seed: Optional[int] = None,
     entropy_conditioning: bool = True,
 ) -> Tuple[torch.Tensor, Dict[str, float]]:
-    """Computes CDAN multilinear conditional alignment step with entropy weighting.
+    r"""Computes CDAN multilinear conditional alignment step with entropy weighting.
     
     CRITICAL CONTRACTS (V10, V13):
     - Uses multilinear conditioning p \otimes h in R^{B x 256}.

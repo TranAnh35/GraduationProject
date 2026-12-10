@@ -227,7 +227,7 @@ class DomainDiscriminator(nn.Module):
 
 
 class CDANConditioningHead(nn.Module):
-    """Domain discriminator head for CDAN conditioned on multilinear tensor p \otimes h."""
+    r"""Domain discriminator head for CDAN conditioned on multilinear tensor p \otimes h."""
     def __init__(self, in_features: int = 256, hidden_dim: int = 64, num_domains: int = 2,
                  architecture: str = "legacy"):
         super().__init__()
