@@ -3,8 +3,8 @@
   "candidates": [
     {
       "run": "exp60_contpos_asyminv_fullctx_20261017_153225",
-      "run_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225",
-      "checkpoint_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\checkpoints\\best_cross_condition_jepa.pt",
+      "run_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225",
+      "checkpoint_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\checkpoints\\best_cross_condition_jepa.pt",
       "checkpoint_sha256": "217b2e9e7fc566534b68e08351592882b2c95a719dad3a42fe6e70963d798d3a",
       "checkpoint_epoch": 83,
       "checkpoint_config": {
@@ -225,8 +225,8 @@
     },
     {
       "run": "exp64a_diffusion_attention_20261019_082930",
-      "run_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930",
-      "checkpoint_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\checkpoints\\best_cross_condition_jepa.pt",
+      "run_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930",
+      "checkpoint_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\checkpoints\\best_cross_condition_jepa.pt",
       "checkpoint_sha256": "27c500340644bd803974985b044bdbf632ade4ba69b8f12503f7b4d4b2455807",
       "checkpoint_epoch": 58,
       "checkpoint_config": {
@@ -472,8 +472,8 @@
     },
     {
       "run": "exp64b_twostream_backbone_20261019_083028",
-      "run_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028",
-      "checkpoint_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\checkpoints\\best_cross_condition_jepa.pt",
+      "run_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028",
+      "checkpoint_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\checkpoints\\best_cross_condition_jepa.pt",
       "checkpoint_sha256": "2c4861aed24fce57e9e4fa8562885209d7d59797fa4c99c29888d2132a71f6f2",
       "checkpoint_epoch": 100,
       "checkpoint_config": {
@@ -719,8 +719,8 @@
     },
     {
       "run": "exp64c_grounded_condition_20261019_090029",
-      "run_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029",
-      "checkpoint_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\checkpoints\\best_cross_condition_jepa.pt",
+      "run_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029",
+      "checkpoint_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\checkpoints\\best_cross_condition_jepa.pt",
       "checkpoint_sha256": "bcbf7df2a0478030309f00ceba0abbb498f92a3fde171986273c6c0f50402d11",
       "checkpoint_epoch": 47,
       "checkpoint_config": {
@@ -966,8 +966,8 @@
     },
     {
       "run": "exp70_full_cross_pairing_20261023_175853",
-      "run_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853",
-      "checkpoint_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\checkpoints\\best_cross_condition_jepa.pt",
+      "run_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853",
+      "checkpoint_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\checkpoints\\best_cross_condition_jepa.pt",
       "checkpoint_sha256": "c7b897f6e1f4c49dd9c04c912294d8c928045f31c845f5a30d4bd74f5ecc3dc6",
       "checkpoint_epoch": 50,
       "checkpoint_config": {
@@ -1244,8 +1244,8 @@
     },
     {
       "run": "exp71a_with_linv_20261025_170051",
-      "run_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051",
-      "checkpoint_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\checkpoints\\best_cross_condition_jepa.pt",
+      "run_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051",
+      "checkpoint_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\checkpoints\\best_cross_condition_jepa.pt",
       "checkpoint_sha256": "10f3fd9bbd353c5e0e362efc5c6c25899a14f3f825c3301105d0c19ef1d5d959",
       "checkpoint_epoch": 37,
       "checkpoint_config": {
@@ -1630,7 +1630,7 @@
           "device": "cuda"
         },
         "downstream_models_exp72fix\\downstream_train_summary.json": {
-          "checkpoint": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\checkpoints\\best_cross_condition_jepa.pt",
+          "checkpoint": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\checkpoints\\best_cross_condition_jepa.pt",
           "split_mode": "cross_condition",
           "source_files": 24,
           "source_detection_samples": 144760,
@@ -1652,8 +1652,8 @@
     },
     {
       "run": "exp71b_no_linv_20261025_130038",
-      "run_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038",
-      "checkpoint_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\checkpoints\\best_cross_condition_jepa.pt",
+      "run_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038",
+      "checkpoint_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\checkpoints\\best_cross_condition_jepa.pt",
       "checkpoint_sha256": "6aa5146c27d758728c020948d5bcf0f850cd1ab3c33d606d8c7d2169e0c6bc86",
       "checkpoint_epoch": 76,
       "checkpoint_config": {
@@ -2041,8 +2041,8 @@
     },
     {
       "run": "exp72a_radial_spatial_20261026_084418",
-      "run_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418",
-      "checkpoint_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\checkpoints\\best_cross_condition_jepa.pt",
+      "run_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418",
+      "checkpoint_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\checkpoints\\best_cross_condition_jepa.pt",
       "checkpoint_sha256": "a26665e597c063226b2f3767fe6b0b167a9a0a50a051e956dd0311647e272be2",
       "checkpoint_epoch": 33,
       "checkpoint_config": {
@@ -2436,8 +2436,8 @@
     },
     {
       "run": "exp72b_multiscale_tokenizer_20261026_090800",
-      "run_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800",
-      "checkpoint_path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\checkpoints\\best_cross_condition_jepa.pt",
+      "run_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800",
+      "checkpoint_path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\checkpoints\\best_cross_condition_jepa.pt",
       "checkpoint_sha256": "6cb6df96194c4d40b11a807c3cba62d3c051eb7a32ae5274ab763dff8a6e6846",
       "checkpoint_epoch": 16,
       "checkpoint_config": {
@@ -2832,243 +2832,243 @@
   ],
   "source_files": [
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\config.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\config.json",
       "sha256": "1322b22d7faac75137099d5bd55c9101cce2a22d1640efb00c7afb172ff2a370"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\metrics_epoch.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\metrics_epoch.csv",
       "sha256": "0ab42c657f82c0993e2b831f38f0c39f96daedd272c25e5ed253b5ab4e212a73"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\git_info.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\git_info.json",
       "sha256": "9c00b1c91f4de74210edc1b99b17b5a018464b35bb4c882a79f860ae1da77f21"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\evaluation_results\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\evaluation_results\\master_benchmark_metrics.csv",
       "sha256": "c1786ff098d7a0e7ed505dd180d796c32962961a71ca1230b896910b993c3410"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\config.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\config.json",
       "sha256": "3650846b930e5c2b777335ca582bbe2a9e188cabbea3016183a30fabfb3d6444"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\metrics_epoch.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\metrics_epoch.csv",
       "sha256": "c146158f6f1555ad3239a74f373570bfcf5c8c4909e9d9d48789bf91e3581d3d"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\git_info.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\git_info.json",
       "sha256": "95c4f496cea4d5c58afdf02970c4d4c8d440d5a27cc7cc4c7e0fa4b54e43453c"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\evaluation_results\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\evaluation_results\\master_benchmark_metrics.csv",
       "sha256": "245ff0812fead0da4abb16541caa3d04b0f7a87bdc628a232952c28eaaff9810"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\config.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\config.json",
       "sha256": "bfcdba9727a482b99df9ba546457ec3a239ec660a5de97dc67e27c3ae32d7f28"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\metrics_epoch.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\metrics_epoch.csv",
       "sha256": "3886b524ff32188373199e07b8a51b5545aaf80c772d43c2d8e4c6aa4d734bb4"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\git_info.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\git_info.json",
       "sha256": "95c4f496cea4d5c58afdf02970c4d4c8d440d5a27cc7cc4c7e0fa4b54e43453c"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\evaluation_results\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\evaluation_results\\master_benchmark_metrics.csv",
       "sha256": "fc6d4aa51eeb46028e0ab2ff02e929058e011569c8a80d3919e274c72f1a8418"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\config.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\config.json",
       "sha256": "d589f9549f9cb65d251bfbca7d7df02940254b22312f46b221014ebb0d7cee72"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\metrics_epoch.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\metrics_epoch.csv",
       "sha256": "29e0c87b3398f693d5877064a4ff0a2945213537f6441d7725a0f6aa860c20cd"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\git_info.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\git_info.json",
       "sha256": "95c4f496cea4d5c58afdf02970c4d4c8d440d5a27cc7cc4c7e0fa4b54e43453c"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\evaluation_results\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\evaluation_results\\master_benchmark_metrics.csv",
       "sha256": "90b1255836ec8380cb8ec42f7d3eee63a09295993eebe27ed5f2aaf0e94ed993"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\config.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\config.json",
       "sha256": "79776f6eb5cf2c0b77ea130414d6a1a8ff1f22b3d90a8a1eb66aba7101b43646"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\metrics_epoch.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\metrics_epoch.csv",
       "sha256": "a017c9a723f9f66e1727415c1fe02268731338746275abf23c68ca5a9e89b23d"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\git_info.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\git_info.json",
       "sha256": "de708960c3bb78126420d2eddcd181369d2aab320144a19d6aac78127394b877"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\evaluation_results\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\evaluation_results\\master_benchmark_metrics.csv",
       "sha256": "54f7862cf7685b98a1984d60d8718099c052dd13be3f5107864594c1f0e80c3b"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\config.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\config.json",
       "sha256": "b1ab9b242790c3609e38a2a091752eab203528c4550ca27c7bf4f0cc990bc885"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\metrics_epoch.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\metrics_epoch.csv",
       "sha256": "2c0abdecfb2e55f2f1cea0a059d1ff0ab2cc62cdadb33f93f0accb052e045139"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\git_info.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\git_info.json",
       "sha256": "504487ceb571cbca4b441276fa6d343a3da41812498176d662d322852df508a5"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\evaluation_results\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\evaluation_results\\master_benchmark_metrics.csv",
       "sha256": "ff59a4c5dd636da1b6841c2a694be56a889f3616937ca8efa623e89ca8422c40"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\evaluation_results_exp72fix\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\evaluation_results_exp72fix\\master_benchmark_metrics.csv",
       "sha256": "1653420d141630cebd179833e918f2d943c5a52e564ae6bec291cd2f6567fa4c"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\evaluation_results_exp72fix_cc\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\evaluation_results_exp72fix_cc\\master_benchmark_metrics.csv",
       "sha256": "b156563cc0e1fac7674d0c3aa8b235bd4df3766f4bdb2457e480f5a6c16b433a"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\config.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\config.json",
       "sha256": "4f9fa2bdb5d342749db72b77d3b1a1751724ab5338d4cd127b9f319bcf6b1beb"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\metrics_epoch.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\metrics_epoch.csv",
       "sha256": "9163710053a4391a137b7631a6a3f31e1b1530fc241bc0c0693b0a7641af74cc"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\git_info.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\git_info.json",
       "sha256": "1148e909fb147b3a18796b5dcd2f0be9821a954437229884eff615a32cf25046"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\evaluation_results\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\evaluation_results\\master_benchmark_metrics.csv",
       "sha256": "8c11eb2921d95a9a7355d7fe259f7d8529114ba356a793a7df76c66826ea6f07"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\config.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\config.json",
       "sha256": "549cac9b4c663b0f41047cbdf9571a5c10d2fd79672e316015e8ddc8b7ad1888"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\metrics_epoch.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\metrics_epoch.csv",
       "sha256": "f37b45ecca56a5b56143208aa6fdbb0a2ce084a742bb3d7880092ef2aaba9205"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\git_info.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\git_info.json",
       "sha256": "f944edb94b32552093db31357a8004a216940bf20122c36c410f9a893867ac82"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\evaluation_results\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\evaluation_results\\master_benchmark_metrics.csv",
       "sha256": "c2cedf82445898a72c3e00a8a091cd4e66290728f834481e051ee6db45cab28d"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\config.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\config.json",
       "sha256": "1b56c133bf756a60e0228197cf0c5bd1fa10ce0c29a4e13414602e0d1ea94d99"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\metrics_epoch.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\metrics_epoch.csv",
       "sha256": "66e3d7283121882b889dfb7fe180542b87f8e8a935cf354427b84555e3290448"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\git_info.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\git_info.json",
       "sha256": "f944edb94b32552093db31357a8004a216940bf20122c36c410f9a893867ac82"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\evaluation_results\\master_benchmark_metrics.csv",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\evaluation_results\\master_benchmark_metrics.csv",
       "sha256": "8df22eae07f7a2d74f710a3a9402765b1b06519f089f28563b3ae2ebac4fd105"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\checkpoints\\best_cross_condition_jepa.pt",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp60_contpos_asyminv_fullctx_20261017_153225\\checkpoints\\best_cross_condition_jepa.pt",
       "sha256": "217b2e9e7fc566534b68e08351592882b2c95a719dad3a42fe6e70963d798d3a"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\downstream_models\\downstream_train_summary.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\downstream_models\\downstream_train_summary.json",
       "sha256": "e7dc98973efdbfe52a38ec0e2cf4af59bbfdff432a4ca68f00d10a32a2f239fc"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\checkpoints\\best_cross_condition_jepa.pt",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64a_diffusion_attention_20261019_082930\\checkpoints\\best_cross_condition_jepa.pt",
       "sha256": "27c500340644bd803974985b044bdbf632ade4ba69b8f12503f7b4d4b2455807"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\downstream_models\\downstream_train_summary.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\downstream_models\\downstream_train_summary.json",
       "sha256": "11d5974e1a4df61b7f5275ad093efb85a2a39fe834141c47238ad6bd42ec58f5"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\checkpoints\\best_cross_condition_jepa.pt",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64b_twostream_backbone_20261019_083028\\checkpoints\\best_cross_condition_jepa.pt",
       "sha256": "2c4861aed24fce57e9e4fa8562885209d7d59797fa4c99c29888d2132a71f6f2"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\downstream_models\\downstream_train_summary.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\downstream_models\\downstream_train_summary.json",
       "sha256": "3fe8c48d681a45feb30a008936a043ccf8ec56f36f14f821dd2d07ad0500155d"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\checkpoints\\best_cross_condition_jepa.pt",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp64c_grounded_condition_20261019_090029\\checkpoints\\best_cross_condition_jepa.pt",
       "sha256": "bcbf7df2a0478030309f00ceba0abbb498f92a3fde171986273c6c0f50402d11"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\downstream_models\\downstream_train_summary.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\downstream_models\\downstream_train_summary.json",
       "sha256": "c80d7aaeb7e62a0ecdb32bfa5b5d55cd19338443d2a1d83a5fcf71687bd46aab"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\checkpoints\\best_cross_condition_jepa.pt",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp70_full_cross_pairing_20261023_175853\\checkpoints\\best_cross_condition_jepa.pt",
       "sha256": "c7b897f6e1f4c49dd9c04c912294d8c928045f31c845f5a30d4bd74f5ecc3dc6"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\downstream_models\\downstream_train_summary.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\downstream_models\\downstream_train_summary.json",
       "sha256": "c46ef64a336d7e97bb69f85edc378560d30822320c1207e6e03b90912bbc3fae"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\downstream_models_exp72fix\\downstream_train_summary.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\downstream_models_exp72fix\\downstream_train_summary.json",
       "sha256": "ffc03836c466f2fc2eb539e803a3506457982bbf0e70d575fae9824fe6a62b3f"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\checkpoints\\best_cross_condition_jepa.pt",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\checkpoints\\best_cross_condition_jepa.pt",
       "sha256": "10f3fd9bbd353c5e0e362efc5c6c25899a14f3f825c3301105d0c19ef1d5d959"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\data_manifest.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71a_with_linv_20261025_170051\\data_manifest.json",
       "sha256": "7588663a21b7668dea6c9278b13d1cd003729708ad30105d3e3e7becea751ee3"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\downstream_models\\downstream_train_summary.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\downstream_models\\downstream_train_summary.json",
       "sha256": "304f1d151eaa8da2f832dae145ce6f7206981e98c297d1dc5c742e9fb400c50e"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\checkpoints\\best_cross_condition_jepa.pt",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\checkpoints\\best_cross_condition_jepa.pt",
       "sha256": "6aa5146c27d758728c020948d5bcf0f850cd1ab3c33d606d8c7d2169e0c6bc86"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\data_manifest.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp71b_no_linv_20261025_130038\\data_manifest.json",
       "sha256": "7588663a21b7668dea6c9278b13d1cd003729708ad30105d3e3e7becea751ee3"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\downstream_models\\downstream_train_summary.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\downstream_models\\downstream_train_summary.json",
       "sha256": "ebe0c518da01c93e2faf5aff2c4be2bbeb7cffc0cffcf80211cd74c8d9ec2992"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\checkpoints\\best_cross_condition_jepa.pt",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\checkpoints\\best_cross_condition_jepa.pt",
       "sha256": "a26665e597c063226b2f3767fe6b0b167a9a0a50a051e956dd0311647e272be2"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\data_manifest.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72a_radial_spatial_20261026_084418\\data_manifest.json",
       "sha256": "7588663a21b7668dea6c9278b13d1cd003729708ad30105d3e3e7becea751ee3"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\downstream_models\\downstream_train_summary.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\downstream_models\\downstream_train_summary.json",
       "sha256": "0c74ad085c53a15c43a7fbda00749249b895d23830835afe410db2ae556c7191"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\checkpoints\\best_cross_condition_jepa.pt",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\checkpoints\\best_cross_condition_jepa.pt",
       "sha256": "6cb6df96194c4d40b11a807c3cba62d3c051eb7a32ae5274ab763dff8a6e6846"
     },
     {
-      "path": "E:\\Project_On_Lab\\Research\\GraduationProject\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\data_manifest.json",
+      "path": "E:\\Project_On_Lab\\Research\\JEPA\\experiments\\cross_condition\\runs\\exp72b_multiscale_tokenizer_20261026_090800\\data_manifest.json",
       "sha256": "7588663a21b7668dea6c9278b13d1cd003729708ad30105d3e3e7becea751ee3"
     }
   ],

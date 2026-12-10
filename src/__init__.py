@@ -1,3 +1,3 @@
 """
-GraduationProject source root package.
+PECT-JEPA source root package.
 """

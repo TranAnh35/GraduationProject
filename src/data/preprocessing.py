@@ -96,7 +96,7 @@ def resolve_transform_csv_path(
     raise FileNotFoundError(
         f"Authoritative canonical transform CSV not found! Attempted paths:\n"
         + "\n".join(f"  - {a}" for a in attempted)
-        + "\nPlease set PECT_TRANSFORM_CSV or run within the GraduationProject repository."
+        + "\nPlease set PECT_TRANSFORM_CSV or run within the PECT-JEPA repository."
     )
 
 
