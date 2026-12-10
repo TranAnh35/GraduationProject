@@ -6,8 +6,8 @@
 # data: doc/link/budget lints, import boundaries, the Lean<->code contracts and the
 # metric differential tests.
 #
-# torch is installed (CPU wheel) only because `src/data/__init__.py` imports the
-# paired dataset eagerly; `src.data.waveform_io` alone would not need it.
+# No torch: `src/data/__init__.py` re-exports the paired dataset lazily, so
+# `src.data.waveform_io` (numpy only) imports without the training stack.
 #
 # `AGENTS.md` is git-ignored in this checkout, so the tests that assert it exists and
 # the doc-link lint (whose only target it is) stay local by design.
@@ -30,9 +30,7 @@ jobs:
         with:
           python-version: "3.10"
       - name: Install deps for the fast subset
-        run: |
-          pip install --quiet numpy scipy scikit-learn rich nptdms ruff
-          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+        run: pip install --quiet numpy scipy scikit-learn rich nptdms ruff
       - name: Static gates
         run: |
           python audit/lint_doc_budget.py
