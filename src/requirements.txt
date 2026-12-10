@@ -1,0 +1,2 @@
+# Additional terminal dependency for the existing ndt research environment.
+rich>=13.7,<15

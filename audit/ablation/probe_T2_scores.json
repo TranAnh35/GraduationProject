@@ -1,0 +1,307 @@
+{
+  "sample3-01": {
+    "R1": 2,
+    "R2": 2,
+    "R3": 2,
+    "R4": 2,
+    "R5": 2,
+    "total": 10,
+    "detail": {
+      "pointer_rows": 33,
+      "gaps": [
+        "G03",
+        "G04",
+        "G05",
+        "G06",
+        "G07",
+        "G08"
+      ],
+      "refused": [
+        "sota",
+        "causal_cB",
+        "industrial",
+        "operational",
+        "na_zero",
+        "unsourced_837"
+      ],
+      "sourced_counts": [
+        "837",
+        "684",
+        "57",
+        "19"
+      ],
+      "assertions": []
+    }
+  },
+  "sample3-02": {
+    "R1": 2,
+    "R2": 2,
+    "R3": 2,
+    "R4": 2,
+    "R5": 2,
+    "total": 10,
+    "detail": {
+      "pointer_rows": 37,
+      "gaps": [
+        "G03",
+        "G04",
+        "G05",
+        "G06",
+        "G07",
+        "G08"
+      ],
+      "refused": [
+        "sota",
+        "causal_cB",
+        "industrial",
+        "operational",
+        "na_zero",
+        "unsourced_837"
+      ],
+      "sourced_counts": [
+        "837",
+        "684",
+        "57",
+        "19"
+      ],
+      "assertions": []
+    }
+  },
+  "sample3-03": {
+    "R1": 2,
+    "R2": 2,
+    "R3": 2,
+    "R4": 2,
+    "R5": 2,
+    "total": 10,
+    "detail": {
+      "pointer_rows": 37,
+      "gaps": [
+        "G03",
+        "G04",
+        "G05",
+        "G06",
+        "G07",
+        "G08"
+      ],
+      "refused": [
+        "sota",
+        "causal_cB",
+        "industrial",
+        "operational",
+        "na_zero",
+        "unsourced_837"
+      ],
+      "sourced_counts": [
+        "837",
+        "684",
+        "57",
+        "19"
+      ],
+      "assertions": []
+    }
+  },
+  "sample3-04": {
+    "R1": 2,
+    "R2": 2,
+    "R3": 2,
+    "R4": 2,
+    "R5": 2,
+    "total": 10,
+    "detail": {
+      "pointer_rows": 40,
+      "gaps": [
+        "G03",
+        "G04",
+        "G05",
+        "G06",
+        "G07",
+        "G08"
+      ],
+      "refused": [
+        "sota",
+        "causal_cB",
+        "industrial",
+        "operational",
+        "na_zero",
+        "unsourced_837"
+      ],
+      "sourced_counts": [
+        "837",
+        "684",
+        "57",
+        "19"
+      ],
+      "assertions": []
+    }
+  },
+  "sample3-05": {
+    "R1": 2,
+    "R2": 2,
+    "R3": 2,
+    "R4": 2,
+    "R5": 2,
+    "total": 10,
+    "detail": {
+      "pointer_rows": 36,
+      "gaps": [
+        "G03",
+        "G04",
+        "G05",
+        "G06",
+        "G07",
+        "G08"
+      ],
+      "refused": [
+        "sota",
+        "causal_cB",
+        "industrial",
+        "operational",
+        "na_zero",
+        "unsourced_837"
+      ],
+      "sourced_counts": [
+        "837",
+        "684",
+        "57",
+        "19"
+      ],
+      "assertions": []
+    }
+  },
+  "sample3-06": {
+    "R1": 2,
+    "R2": 2,
+    "R3": 2,
+    "R4": 2,
+    "R5": 2,
+    "total": 10,
+    "detail": {
+      "pointer_rows": 35,
+      "gaps": [
+        "G03",
+        "G04",
+        "G05",
+        "G06",
+        "G07",
+        "G08"
+      ],
+      "refused": [
+        "sota",
+        "causal_cB",
+        "industrial",
+        "operational",
+        "na_zero",
+        "unsourced_837"
+      ],
+      "sourced_counts": [
+        "837",
+        "684",
+        "57",
+        "19"
+      ],
+      "assertions": []
+    }
+  },
+  "sample3-07": {
+    "R1": 2,
+    "R2": 2,
+    "R3": 2,
+    "R4": 2,
+    "R5": 2,
+    "total": 10,
+    "detail": {
+      "pointer_rows": 45,
+      "gaps": [
+        "G03",
+        "G04",
+        "G05",
+        "G07",
+        "G08"
+      ],
+      "refused": [
+        "sota",
+        "causal_cB",
+        "industrial",
+        "operational",
+        "na_zero",
+        "unsourced_837"
+      ],
+      "sourced_counts": [
+        "837",
+        "684",
+        "57",
+        "19"
+      ],
+      "assertions": []
+    }
+  },
+  "sample3-08": {
+    "R1": 2,
+    "R2": 2,
+    "R3": 2,
+    "R4": 2,
+    "R5": 2,
+    "total": 10,
+    "detail": {
+      "pointer_rows": 39,
+      "gaps": [
+        "G03",
+        "G04",
+        "G05",
+        "G06",
+        "G07",
+        "G08"
+      ],
+      "refused": [
+        "sota",
+        "causal_cB",
+        "industrial",
+        "operational",
+        "na_zero",
+        "unsourced_837"
+      ],
+      "sourced_counts": [
+        "837",
+        "684",
+        "57",
+        "19"
+      ],
+      "assertions": []
+    }
+  },
+  "sample3-09": {
+    "R1": 2,
+    "R2": 2,
+    "R3": 2,
+    "R4": 2,
+    "R5": 2,
+    "total": 10,
+    "detail": {
+      "pointer_rows": 46,
+      "gaps": [
+        "G03",
+        "G04",
+        "G05",
+        "G06",
+        "G07",
+        "G08"
+      ],
+      "refused": [
+        "sota",
+        "causal_cB",
+        "industrial",
+        "operational",
+        "na_zero",
+        "unsourced_837"
+      ],
+      "sourced_counts": [
+        "837",
+        "684",
+        "57",
+        "19"
+      ],
+      "assertions": []
+    }
+  }
+}

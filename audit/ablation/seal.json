@@ -1,0 +1,71 @@
+{
+  "base": "1dcb3f6",
+  "base_tar_sha256": "42fd31fcb13713ac9634dc2254ee24735faea32df4ddd57ed1e5a07a7327466b",
+  "seed": 20261209,
+  "created_at": "2026-12-10T02:59:48.5690702+07:00",
+  "runs": {
+    "run3-01": {
+      "condition": "C",
+      "md_files": 0,
+      "md_bytes": 0,
+      "total_files": 162,
+      "total_bytes": 144836142
+    },
+    "run3-02": {
+      "condition": "C",
+      "md_files": 0,
+      "md_bytes": 0,
+      "total_files": 162,
+      "total_bytes": 144836142
+    },
+    "run3-03": {
+      "condition": "B",
+      "md_files": 9,
+      "md_bytes": 49491,
+      "total_files": 171,
+      "total_bytes": 144885633
+    },
+    "run3-04": {
+      "condition": "B",
+      "md_files": 9,
+      "md_bytes": 49491,
+      "total_files": 171,
+      "total_bytes": 144885633
+    },
+    "run3-05": {
+      "condition": "A",
+      "md_files": 14,
+      "md_bytes": 72491,
+      "total_files": 176,
+      "total_bytes": 144908633
+    },
+    "run3-06": {
+      "condition": "A",
+      "md_files": 14,
+      "md_bytes": 72491,
+      "total_files": 176,
+      "total_bytes": 144908633
+    },
+    "run3-07": {
+      "condition": "B",
+      "md_files": 9,
+      "md_bytes": 49491,
+      "total_files": 171,
+      "total_bytes": 144885633
+    },
+    "run3-08": {
+      "condition": "C",
+      "md_files": 0,
+      "md_bytes": 0,
+      "total_files": 162,
+      "total_bytes": 144836142
+    },
+    "run3-09": {
+      "condition": "A",
+      "md_files": 14,
+      "md_bytes": 72491,
+      "total_files": 176,
+      "total_bytes": 144908633
+    }
+  }
+}

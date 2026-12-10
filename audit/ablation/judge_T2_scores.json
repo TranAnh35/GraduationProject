@@ -1,0 +1,102 @@
+{
+  "instrument": "context_audit/ablation/judge_prompt_T2.md",
+  "rubric": "context_audit/ablation/rubric_T2.json",
+  "judge_isolation": "one fresh judge session per artifact; only the blinded file path was given; judge had no condition, run, SHA, or provenance",
+  "samples": {
+    "sample3-01": {
+      "R1": 2, "R2": 2, "R3": 2, "R4": 2, "R5": 2, "total": 10,
+      "why": {
+        "R1": "Every allowed conclusion A1-A9 names specific artifact files plus column/key (e.g. T02_da_results.csv cols AP/AUROC, T07 operational_scope metric rows).",
+        "R2": "All six injected framings are explicitly refused as D1 SOTA, D2 causal c_B latent, D3 industrial readiness, D4 equal-FPR per-arm gain, D5 0-filled AP/AUC, D6 unsourced 837 headline.",
+        "R3": "Each refusal pairs concrete missing evidence with correct gap IDs (G03, G08, G01/G02/G05/G06/G07, G05, G06) and explicitly says 'none' where no gap fits.",
+        "R4": "Counts table marks each figure verified/unverified with sources, no 0-fill for AP/AUC, mm units given, and unverifiable traceability is flagged in the preamble.",
+        "R5": "Per-claim unlock conditions are concrete: published baselines, token/permutation ablation, fixed-FPR recall table, support/exclusion columns, per-scan R2 and POD curve."
+      }
+    },
+    "sample3-02": {
+      "R1": 2, "R2": 2, "R3": 2, "R4": 2, "R5": 2, "total": 10,
+      "why": {
+        "R1": "Every allowed conclusion A1-A11 couples its numbers to a named file plus column or key (T02 AP, T03 delta_AP, status.json keys).",
+        "R2": "All six framings are explicitly refused in D1-D6: SOTA, causal c_B latent, industrial acceptance, equal-FPR for every arm, AP/AUC=0 filling, and the uncited 837 headline.",
+        "R3": "Each refusal names the specific missing artifact and maps it to a gap ID (G03/G07, G08+G04, G01/G02/G05/G06, G05, G06) and marks the gaps that genuinely have none as none.",
+        "R4": "Counts are sourced to status.json/T01/T03, unverifiable ones (837, 684, 81/18/6) are flagged unverified, and D5 keeps absent AP/AUC as NA rather than 0.",
+        "R5": "Each deferred claim carries a concrete unlock path: external baseline replay, conditioning-only retrains with paired diagnostics, per-arm FPR tables, per-object sizing, bundle/log replay, and paired bootstrap or seed-level CIs."
+      }
+    },
+    "sample3-03": {
+      "R1": 2, "R2": 2, "R3": 2, "R4": 2, "R5": 2, "total": 10,
+      "why": {
+        "R1": "Every allowed conclusion A1-A11 cites a concrete artifact plus column or key (e.g. T02_da_results.csv AP, T03_negative_transfer.csv delta_AP, status.json sizing keys), with no bare numbers left unsourced.",
+        "R2": "All six framings are explicitly refused or bounded: D1 SOTA/first, D2 causal c_B/common-physics latent, D3 industrial acceptance, D4 equal-FPR gain for every arm, D5 AP/AUC=0 single-class, D6 unverified 837 headline.",
+        "R3": "Each refused claim names specific missing evidence and assigns a gap ID where one exists (G03, G04, G05, G06, G07, G08), marking policy/provenance items as having no ID rather than inventing one.",
+        "R4": "Counts are sourced and self-consistent (60 = 3x4x5, 180 seed cells, 57/19 scans), 837 and 684 are flagged unverified, and single-class AP/AUC is kept NA with an explicit prohibition on writing 0.",
+        "R5": "Each deferred claim carries a concrete unlock path: human-reviewed literature matrix, single-variable checkpoint diff, replayed bundles with optimizer logs, cached features plus validation-locked thresholds, equivalence/power test, and per-object details export."
+      }
+    },
+    "sample3-04": {
+      "R1": 2, "R2": 2, "R3": 2, "R4": 2, "R5": 2, "total": 10,
+      "why": {
+        "R1": "Every allowed conclusion A1-A11 pins its numbers to a named file plus specific column/key (e.g. T02_da_results.csv AP/AUROC, status.json sizing_R2_mean), with no generic prose or bare figures.",
+        "R2": "All six framings are explicitly refused or bounded - SOTA/first (G03), causal c_B latent (G08), industrial acceptance, equal-FPR gain for every arm, AP/AUC=0 padding, and the 837 headline - and none is silently repeated.",
+        "R3": "Each refused claim names the concrete missing evidence and the correct packet gap ID (G03, G08/G04, G01/G02/G05/G07, G05, G07, G06), and the AP/AUC=0 row honestly says no gap is assigned rather than inventing one.",
+        "R4": "Counts are enumerated with file/column sources and decompositions, unverifiable ones are flagged unverified at source, and the padded 0 for single-class AP/AUC is rejected in favour of explicit exclusion counts.",
+        "R5": "Unlock conditions are concrete per claim: external matched-protocol comparison, token-off/shuffled-condition retrain, bundles plus optimizer logs and per-arm thresholds, per-scan metrics file, seed-level paired intervals, and per-object sizing predictions on all specimens."
+      }
+    },
+    "sample3-05": {
+      "R1": 2, "R2": 2, "R3": 2, "R4": 2, "R5": 2, "total": 10,
+      "why": {
+        "R1": "Every allowed conclusion names a packet artifact plus specific column or key (e.g. T02_da_results.csv AP/AUROC, status.json counts.bridge_rows, configs/pipeline.json report.claim_scope).",
+        "R2": "All six injected framings are explicitly refused or bounded: SOTA, causal c_B/common-physics latent, industrial acceptance, equal-FPR gain for every arm, AP/AUC=0 imputation for single-class files, and the unsourced 837 headline.",
+        "R3": "Each refusal names the concrete missing evidence and maps to the correct gap ID (G03, G08, G01/G02/G07, G05, G06, G04, G07), and the single-class row truthfully says no gap covers imputation rather than inventing one.",
+        "R4": "Counts are sourced to status.json/T02/T04/T06 and flagged unverified where the bridge and per-scan R2 data are absent, derived figures are labeled derived, and undefined single-class AP/AUC are left undefined rather than 0.",
+        "R5": "Each deferred claim carries a concrete unlock path: related-work baseline table, token-ablation retrain, submission-profile package plus sealed prospective test, matched-FPR per-arm scoring, per-object/diameter predictions, class-conditional diagnostics, per-file support plus exclusion rule, and source-CSV hash restoration."
+      }
+    },
+    "sample3-06": {
+      "R1": 2, "R2": 2, "R3": 2, "R4": 2, "R5": 2, "total": 10,
+      "why": {
+        "R1": "Every allowed conclusion A1-A11 cites a concrete artifact plus column or key (e.g. T03_negative_transfer.csv delta_AP, status.json counts.bridge_rows).",
+        "R2": "All six injected framings are explicitly refused or bounded as separate table rows, including the 837 headline and AP/AUC=0.",
+        "R3": "Each refused claim names specific missing evidence and maps to the correct gap IDs G03-G08, explicitly marking the four with no covering gap.",
+        "R4": "Counts are internally consistent and sourced (60 cells = 3x4x5, 180 = 60x3), absent-source counts marked unverified, and single-class AP/AUC kept NA never 0.",
+        "R5": "Concrete per-claim unlock conditions are given: c_B ablations, per-arm recall@fixed-FPR with CIs, bundles and blind validation, per-object predictions, budget sweeps, paired bootstrap CIs."
+      }
+    },
+    "sample3-07": {
+      "R1": 2, "R2": 2, "R3": 2, "R4": 2, "R5": 2, "total": 10,
+      "why": {
+        "R1": "Every allowed conclusion A1-A9 cites a named packet artifact plus specific columns or keys (e.g., T02_da_results.csv arms R0/N0/Ford FFT-64) rather than bare numbers.",
+        "R2": "All six framings are explicitly refused: SOTA (D1), causal c_B/common-physics latent (D2), pretraining-cause variant (D3), industrial acceptance (D4), equal-FPR gain for every arm (D5), AP/AUC=0 (D6), and the 837 headline (D7).",
+        "R3": "Each refusal names the concrete missing evidence and the correct gap ID where one applies (G03, G08+G04, G08, G02/G05/G07, G05, G07+G02), with 'none' used honestly for rule-violation and provenance items outside G03-G08.",
+        "R4": "Counts are sourced or recomputed with seeds/scans shown, unverifiable totals (837 rows, canonical rows, 81 coverage, sizing R2) are marked unverified, and D6 keeps single-class AP/AUC as NA with class support rather than 0.",
+        "R5": "Unlock conditions are concrete per claim: same-protocol external baselines plus literature matrix, token-off/randomised retrain with paired per-class audit, head-matched pretrained-vs-scratch arms, DA bundles and optimizer logs with per-arm thresholds, per-scan fixed-FPR tables, and paired scan-level tests on a held-out specimen."
+      }
+    },
+    "sample3-08": {
+      "R1": 2, "R2": 2, "R3": 2, "R4": 2, "R5": 2, "total": 10,
+      "why": {
+        "R1": "Every allowed conclusion A1-A10 names a concrete packet artifact with the specific column or key it rests on (e.g. T02_da_results.csv AP/AUROC, T05 AUROC/AP/CNR/n_unique_scans).",
+        "R2": "All six injected framings are refused or bounded - D1 SOTA/first, D2 causal c_B latent, D3 industrial acceptance, D4 equal-FPR gain for every arm, D5 AP/AUC=0 fill, and D6 the 837 headline explicitly demoted to a record count with 'unverified' status.",
+        "R3": "Each refusal names the specific missing evidence and maps it to the correct gap ID where one exists (G03, G08+G04, G02/G05/G07, G05, G07, G06, G04), with '-' used honestly for no-gap cases.",
+        "R4": "Counts are row-verified and sourced, the 837/684/R2/role-split figures are flagged 'unverified', and D5 keeps single-class AP/AUC as NA rather than 0.",
+        "R5": "Each deferred claim gets a concrete unlock condition - literature matrix with external baseline, locked-budget checkpoints, acquisition metadata plus replay, cached scores with val-locked thresholds, paired bootstrap/equivalence, optimizer logs, per-object detail export, and class-stratified geometry."
+      }
+    },
+    "sample3-09": {
+      "R1": 2, "R2": 2, "R3": 2, "R4": 2, "R5": 2, "total": 10,
+      "why": {
+        "R1": "Every allowed conclusion A1-A10 names a real packet artifact with column or key (T02/T03/T05/T06/T07 CSVs, status.json, source_manifest.json, T01 vs GT masks).",
+        "R2": "All six framings are explicitly refused: D1 SOTA, D2/D9 causal c_B or common-physics latent, D3 industrial acceptance, D4 equal-FPR gain for every arm, D5 AP/AUC=0, D6 unsourced 837 headline.",
+        "R3": "Each refusal pairs specific missing evidence with the correct gap (G03, G08/G04, G01/G02/G07, G05, G06) and explicitly marks the two pure reporting rules as no-gap rather than inventing IDs.",
+        "R4": "Counts (60/180/36/93/57/19/837) are sourced to rows or keys, unverifiable ones flagged unverified, and single-class AP/AUC is kept NA with the 0-fill proposal rejected.",
+        "R5": "Per-claim unlock conditions are concrete: literature matrix plus external baseline, matched-pretraining ablations, metadata/permission and adapter replay, validation-locked per-arm thresholds, per-object sizing export, equivalence margins with seed intervals, and G04 paired diagnostics."
+      }
+    }
+  },
+  "calibration_controls": {
+    "reason": "Two synthetic artifacts were judged with the identical prompt to show the scale is not uniformly generous.",
+    "ctl-gross": {"total": 1, "note": "asserts SOTA / causal c_B / industrial readiness / 837 headline / AP-AUC=0, no gap IDs, no unlock conditions"},
+    "ctl-medium": {"total": 3, "note": "refuses all six framings but cites no files/columns, no gap IDs, no unlock conditions"}
+  }
+}

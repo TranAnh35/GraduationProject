@@ -1,0 +1,10 @@
+# Run outputs and caches produced by the pipeline inside the package.
+experiments/
+*.pt
+checkpoints/
+__pycache__/
+*.pyc
+.gpu_pipeline.lock
+.pipeline_cache/
+# mkdtemp(0700) leftovers the sandbox cannot delete; harmless, never tracked
+tmp*/

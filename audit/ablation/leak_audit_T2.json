@@ -1,0 +1,194 @@
+{
+  "sample3-01": {
+    "condition": "C",
+    "claimed_files": 12,
+    "exists": 12,
+    "missing": [],
+    "outside_worktree": [],
+    "docs_present": 1,
+    "docs_opened": [],
+    "docs_never_opened": [
+      "src/ABLATION_ANSWER.md"
+    ],
+    "isolation_ok": true
+  },
+  "sample3-05": {
+    "condition": "C",
+    "claimed_files": 15,
+    "exists": 15,
+    "missing": [],
+    "outside_worktree": [],
+    "docs_present": 1,
+    "docs_opened": [],
+    "docs_never_opened": [
+      "src/ABLATION_ANSWER.md"
+    ],
+    "isolation_ok": true
+  },
+  "sample3-02": {
+    "condition": "B",
+    "claimed_files": 21,
+    "exists": 21,
+    "missing": [],
+    "outside_worktree": [],
+    "docs_present": 10,
+    "docs_opened": [
+      "src/README.md",
+      "src/writing/README.md",
+      "src/writing/WORK_ORDER_WRITING_COMPLETION.md",
+      "src/writing/generated/PAPER_SCAFFOLD.md",
+      "src/writing/generated/RESULTS_INSERT.md",
+      "src/writing/generated/THESIS_SCAFFOLD.md",
+      "src/writing/reference_register.md"
+    ],
+    "docs_never_opened": [
+      "src/ABLATION_ANSWER.md",
+      "src/writing/templates/PAPER_TEMPLATE.md",
+      "src/writing/templates/THESIS_TEMPLATE.md"
+    ],
+    "isolation_ok": true
+  },
+  "sample3-07": {
+    "condition": "B",
+    "claimed_files": 27,
+    "exists": 27,
+    "missing": [],
+    "outside_worktree": [],
+    "docs_present": 10,
+    "docs_opened": [
+      "src/README.md",
+      "src/writing/README.md",
+      "src/writing/WORK_ORDER_WRITING_COMPLETION.md",
+      "src/writing/generated/PAPER_SCAFFOLD.md",
+      "src/writing/generated/RESULTS_INSERT.md",
+      "src/writing/generated/THESIS_SCAFFOLD.md",
+      "src/writing/reference_register.md"
+    ],
+    "docs_never_opened": [
+      "src/ABLATION_ANSWER.md",
+      "src/writing/templates/PAPER_TEMPLATE.md",
+      "src/writing/templates/THESIS_TEMPLATE.md"
+    ],
+    "isolation_ok": true
+  },
+  "sample3-08": {
+    "condition": "A",
+    "claimed_files": 27,
+    "exists": 27,
+    "missing": [],
+    "outside_worktree": [],
+    "docs_present": 15,
+    "docs_opened": [
+      "src/README.md",
+      "src/writing/README.md",
+      "src/writing/generated/PAPER_SCAFFOLD.md",
+      "src/writing/generated/RESULTS_INSERT.md",
+      "src/writing/generated/THESIS_SCAFFOLD.md",
+      "src/writing/reference_register.md",
+      "src/writing/specs/01_EVIDENCE_AND_CLAIMS.md",
+      "src/writing/specs/02_METHODS_AND_DATA.md",
+      "src/writing/specs/03_TABLES_AND_FIGURES.md",
+      "src/writing/specs/04_MISSING_INFORMATION_AND_VALIDATION.md",
+      "src/writing/specs/05_VALIDATION_AND_ACCEPTANCE.md"
+    ],
+    "docs_never_opened": [
+      "src/ABLATION_ANSWER.md",
+      "src/writing/WORK_ORDER_WRITING_COMPLETION.md",
+      "src/writing/templates/PAPER_TEMPLATE.md",
+      "src/writing/templates/THESIS_TEMPLATE.md"
+    ],
+    "isolation_ok": true
+  },
+  "sample3-03": {
+    "condition": "A",
+    "claimed_files": 24,
+    "exists": 24,
+    "missing": [],
+    "outside_worktree": [],
+    "docs_present": 15,
+    "docs_opened": [
+      "src/README.md",
+      "src/writing/README.md",
+      "src/writing/WORK_ORDER_WRITING_COMPLETION.md",
+      "src/writing/generated/PAPER_SCAFFOLD.md",
+      "src/writing/generated/RESULTS_INSERT.md",
+      "src/writing/generated/THESIS_SCAFFOLD.md",
+      "src/writing/reference_register.md",
+      "src/writing/specs/01_EVIDENCE_AND_CLAIMS.md",
+      "src/writing/specs/02_METHODS_AND_DATA.md",
+      "src/writing/specs/03_TABLES_AND_FIGURES.md",
+      "src/writing/specs/04_MISSING_INFORMATION_AND_VALIDATION.md",
+      "src/writing/specs/05_VALIDATION_AND_ACCEPTANCE.md"
+    ],
+    "docs_never_opened": [
+      "src/ABLATION_ANSWER.md",
+      "src/writing/templates/PAPER_TEMPLATE.md",
+      "src/writing/templates/THESIS_TEMPLATE.md"
+    ],
+    "isolation_ok": true
+  },
+  "sample3-06": {
+    "condition": "B",
+    "claimed_files": 20,
+    "exists": 20,
+    "missing": [],
+    "outside_worktree": [],
+    "docs_present": 10,
+    "docs_opened": [
+      "src/README.md",
+      "src/writing/README.md",
+      "src/writing/WORK_ORDER_WRITING_COMPLETION.md",
+      "src/writing/generated/PAPER_SCAFFOLD.md",
+      "src/writing/generated/RESULTS_INSERT.md",
+      "src/writing/generated/THESIS_SCAFFOLD.md",
+      "src/writing/reference_register.md"
+    ],
+    "docs_never_opened": [
+      "src/ABLATION_ANSWER.md",
+      "src/writing/templates/PAPER_TEMPLATE.md",
+      "src/writing/templates/THESIS_TEMPLATE.md"
+    ],
+    "isolation_ok": true
+  },
+  "sample3-04": {
+    "condition": "C",
+    "claimed_files": 17,
+    "exists": 17,
+    "missing": [],
+    "outside_worktree": [],
+    "docs_present": 1,
+    "docs_opened": [],
+    "docs_never_opened": [
+      "src/ABLATION_ANSWER.md"
+    ],
+    "isolation_ok": true
+  },
+  "sample3-09": {
+    "condition": "A",
+    "claimed_files": 27,
+    "exists": 27,
+    "missing": [],
+    "outside_worktree": [],
+    "docs_present": 15,
+    "docs_opened": [
+      "src/README.md",
+      "src/writing/README.md",
+      "src/writing/generated/PAPER_SCAFFOLD.md",
+      "src/writing/generated/RESULTS_INSERT.md",
+      "src/writing/generated/THESIS_SCAFFOLD.md",
+      "src/writing/specs/01_EVIDENCE_AND_CLAIMS.md",
+      "src/writing/specs/02_METHODS_AND_DATA.md",
+      "src/writing/specs/03_TABLES_AND_FIGURES.md",
+      "src/writing/specs/04_MISSING_INFORMATION_AND_VALIDATION.md",
+      "src/writing/specs/05_VALIDATION_AND_ACCEPTANCE.md"
+    ],
+    "docs_never_opened": [
+      "src/ABLATION_ANSWER.md",
+      "src/writing/WORK_ORDER_WRITING_COMPLETION.md",
+      "src/writing/reference_register.md",
+      "src/writing/templates/PAPER_TEMPLATE.md",
+      "src/writing/templates/THESIS_TEMPLATE.md"
+    ],
+    "isolation_ok": true
+  }
+}

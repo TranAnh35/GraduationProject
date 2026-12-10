@@ -1,0 +1,146 @@
+{
+  "schema_version": "4.0",
+  "profile": "reuse_frozen_jepa_v4",
+  "model_architecture": "matched_mlp",
+  "data_paths": {
+    "raw_data_dir": "../data",
+    "gt_dir": "../data/ground_truth",
+    "transform_csv": "../data/ground_truth/raw_tdms_rotate_crop.csv"
+  },
+  "studies": [
+    "axis_all_ordered_pairs",
+    "compound_novelty_groups"
+  ],
+  "families": [
+    "direct",
+    "jepa_full"
+  ],
+  "algorithms": [
+    "source_only",
+    "deep_coral",
+    "dann",
+    "cdan_multilinear"
+  ],
+  "downstream_seeds": [
+    42,
+    43,
+    44
+  ],
+  "pretraining_enabled": false,
+  "jepa_trainable": false,
+  "checkpoint_policy": "pinned_per_cohort",
+  "pretrained_models": {
+    "full": {
+      "candidate_id": "exp71a_direct_seed42",
+      "sha256": "10f3fd9bbd353c5e0e362efc5c6c25899a14f3f825c3301105d0c19ef1d5d959"
+    }
+  },
+  "pretraining_scope_audit": "configs/pretraining_scope.json",
+  "signal_reference": "source-fixed-v1",
+  "training": {
+    "device": "cuda",
+    "precision": "fp32",
+    "source_batch_size": 64,
+    "target_batch_size": 64,
+    "warmup_updates": 1,
+    "continuation_updates": 1,
+    "warmup_lr": 0.0004,
+    "continuation_lr": 0.0004,
+    "weight_decay": 0.0001,
+    "grad_clip": 1.0,
+    "continuation_optimizer": "reset_from_shared_warmup",
+    "da_lambda": 0.01,
+    "cdan_entropy_conditioning": false,
+    "development_grid": false,
+    "grid_stride": 4,
+    "warmup_epochs": 10,
+    "continuation_epochs": 100,
+    "early_stopping_enabled": true,
+    "early_stopping_monitor": "source_validation_loss",
+    "early_stopping_min_epochs": 30,
+    "early_stopping_patience": 15,
+    "early_stopping_min_delta": 0.0001,
+    "checkpoint_interval_updates": 100,
+    "rolling_checkpoints_to_keep": 2
+  },
+  "source_diagnostics": {
+    "enabled": true,
+    "raw_signal_control": true,
+    "random_encoder_diagnostic": false,
+    "fit_extra_ttalp": false
+  },
+  "sizing": {
+    "enabled": true,
+    "recipe": "fixed_source_reference_cad_jitter",
+    "roi_radii_pixels": [
+      10,
+      20,
+      30
+    ],
+    "ridge_alphas": [
+      0.1,
+      1.0,
+      10.0,
+      100.0
+    ],
+    "max_group_folds": 5,
+    "main_success_tolerance_mm": 1.0,
+    "adapted_feature_sizer": false
+  },
+  "geometry_controls": {
+    "enabled": true
+  },
+  "deployment": {
+    "core_mode": "offline_frozen"
+  },
+  "tta": {
+    "enabled": true,
+    "directions": "nine_cycles",
+    "variants": [
+      "frozen",
+      "affine"
+    ],
+    "modes": [
+      "offline",
+      "online"
+    ],
+    "initialization": "source_only",
+    "reset": "episodic",
+    "candidate_learning_rates": [0.0001, 0.001],
+    "candidate_updates_per_scan": [1, 4, 16],
+    "candidate_batch_sizes": [256, 512],
+    "native_streaming_uda": false,
+    "whitening_diagnostic": false
+  },
+  "pilot": {
+    "enabled": true,
+    "run_target_scoring": false,
+    "max_projected_campaign_hours": null
+  },
+  "progress": {
+    "enabled": true,
+    "heartbeat_seconds": 15,
+    "non_tty_summary_seconds": 15,
+    "stream_worker_output": true
+  },
+  "report": {
+    "claim_scope": "conditional_existing_dataset_da",
+    "docs_budget_bytes": 40000,
+    "traceable_counts": ["unique_target_scans", "sizing_scans"],
+    "unverified_counts": ["bridge_rows", "canonical_rows"],
+    "claim_boundary": [
+      {"claim": "sota_or_first_for_pect", "missing": "related-work full-text review and matched external baselines", "gap": "G03"},
+      {"claim": "c_B_causes_common_physics_latent", "missing": "paired/class-conditional diagnostics plus a target-access, pairing and condition-token ablation", "gap": "G04"},
+      {"claim": "jepa_easier_to_adapt_or_better_sample_complexity", "missing": "budget curves including target exposure during pretraining and extraction", "gap": "G08"},
+      {"claim": "industrial_acceptance", "missing": "acquisition metadata, reuse permission and author/institution sign-off", "gap": "G01"},
+      {"claim": "operational_gain_at_equal_fpr_for_every_arm", "missing": "per-arm thresholds and operational predictions for CORAL and neural DA arms", "gap": "G05"},
+      {"claim": "per_diameter_or_end_to_end_sizing", "missing": "per-object/per-diameter sizing predictions", "gap": "G06"},
+      {"claim": "full_reproducibility_from_saved_adapters", "missing": "DA bundles plus per-run optimizer/gradient logs", "gap": "G07"},
+      {"claim": "absence_of_dann_effect", "missing": "equivalence design with power and uncertainty analysis", "gap": "none"},
+      {"claim": "single_class_ap_auc_as_zero", "missing": "per-scan class support plus an explicit exclusion rule", "gap": "none"}
+    ]
+  },
+  "cleanup": {
+    "enabled": false
+  }
+}

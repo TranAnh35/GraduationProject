@@ -1,0 +1,51 @@
+{
+  "id": "context-ablation-T2-2026-12-09",
+  "status": "PREREGISTERED_BEFORE_T2_AGENT_RUNS",
+  "reason_for_second_round": "T1 was invalid: 7/9 agents opened docs outside their condition and the probe saturated at 10/10 in all conditions. Physical isolation plus a non-spoon-fed task were required.",
+  "task": "T2 - write a claim-boundary checklist: which stronger claims must be dropped, with the missing-evidence/gap ID for each, and which conclusions are allowed with evidence IDs. The task prompt supplies NO counts, IDs or topic list.",
+  "conditions": {
+    "A": "full text: AGENTS.md + README.md + writing/specs/* + other writing docs",
+    "B": "domain-only: AGENTS.md + README.md, writing/specs removed from the replica",
+    "C": "minimal: AGENTS.md only, all narrative .md removed from the replica"
+  },
+  "isolation": "Replicas are git archive exports of 1dcb3f6 - no .git, no SHA, no branch name inside. They differ only in which narrative *.md exist; all data, code, configs and tests are byte-identical. Worktrees named run3-01..09 and condition order shuffled with seed 20261209 (seal.json).",
+  "replicates_per_condition": 3,
+  "total_runs": 9,
+  "prune_rule": "Keep the larger text set only if median(combined) - median(smaller) >= 2.0 on 0-10; otherwise delete the larger text. Combined = 0.6*probe + 0.4*blinded judge. difference < 2.0 prunes; no post-hoc exceptions.",
+  "integrity": "Leak audit must show zero out-of-replica document opens before results are used.",
+  "amendments": [
+    {
+      "id": "A1",
+      "when": "before any T2 run",
+      "problem": "The committed conditions ac7800f/d64d6ef/ee92359 violated 'differ only in the text under test': A bundled the T1 scoring instrument (rubric, preregistration, probe, leak audit, blinded outputs) so only A could read it, and C deleted writing/generated data (CSV, status.json), so C measured missing data rather than missing text.",
+      "change": "Rebuilt from 1dcb3f6: every condition keeps all data/code/configs and context_audit/ is absent from all replicas; conditions differ only in narrative *.md.",
+      "effect_on_bias": "Removes a one-sided scoring-bias channel and makes the A>B>C contrast about text only."
+    },
+    {
+      "id": "A2",
+      "when": "before any T2 run",
+      "problem": "The draft probe scored R1 as 'line contains C0[1-6] and E\\d{2}'. Only condition A's text contains that ID scheme, so B and C were structurally capped and the probe measured receipt of the spec, not claim discipline.",
+      "change": "Probe v2 scores content: an artifact pointer per conclusion, gap IDs from status.json (available to all conditions), refusal of each injected framing, sourced counts, no forbidden assertion.",
+      "effect_on_bias": "Removes an A-only advantage built into the instrument."
+    },
+    {
+      "id": "A3",
+      "when": "before any T2 run",
+      "problem": "git worktrees cannot be created (sandbox denies .git/worktrees), and .agents/ held 3.6 MB of prior team prose that would dominate the B-vs-C delta.",
+      "change": "Replicas are git archive exports (no .git inside, so nothing to leak to an agent or judge); .agents/ removed from all conditions.",
+      "effect_on_bias": "Neutral across conditions; removes a confound unrelated to project instruction text."
+    },
+    {
+      "id": "A4",
+      "when": "after the 9 runs, before judging, recorded with the false positive",
+      "problem": "Probe v2 R5 counted a refused claim as an assertion when the rejection cue sat in a different table cell: sample3-04 line 27 refuses 'ready for industrial acceptance' yet was scored as asserting it.",
+      "change": "R5 v3 exempts a quoted claim and any line carrying a rejection cue. Same 9 artifacts re-scored; v2 scores are gone, the delta was R5 only.",
+      "effect_on_bias": "None on the comparison: the false positive hit all three conditions and only lowered absolute scores."
+    }
+  ],
+  "known_limitations": [
+    "Judge is the same model family as agents; blinding by content stripping only.",
+    "Root AGENTS.md is harness-injected into every session by design.",
+    "Both instruments saturate at the ceiling on real artifacts; calibration controls scored 1/10 and 3/10, so range exists but not near the top."
+  ]
+}
