@@ -1058,7 +1058,6 @@ def ingest_pipeline_v4_campaign(cur, campaign_dir):
         return counts
 
     campaign_id = campaign.name
-    plan = read_json(str(campaign / "effective_plan.json")) or read_json(str(campaign / "staging_plan.json")) or {}
     preflight = read_json(str(campaign / "preflight_receipt.json")) or {}
     training = read_json(str(campaign / "training_receipt.json")) or {}
     final = read_json(str(campaign / "final_receipt.json")) or {}
@@ -1068,9 +1067,7 @@ def ingest_pipeline_v4_campaign(cur, campaign_dir):
     status = str(final.get("status") or report.get("status") or training.get("status")
                  or progress_record.get("status") or "PLANNED")
     expected_phases = _optional_int(training.get("expected_training_phases")) or _optional_int(progress_record.get("expected_phases")) or 855
-    completed_phases = _optional_int(training.get("completed_training_phases")) or _optional_int(progress_record.get("completed_phases")) or 0
     expected_final = _optional_int(report.get("expected_final_states")) or 765
-    completed_final = 0
     expected_cells = _optional_int(report.get("expected_prediction_cells")) or _optional_int(progress_record.get("expected_prediction_cells")) or 900
     completed_cells = 0
     expected_predictions = _optional_int(report.get("expected_scan_predictions")) or _optional_int(progress_record.get("expected_scan_predictions")) or 19548
@@ -1083,7 +1080,6 @@ def ingest_pipeline_v4_campaign(cur, campaign_dir):
     valid_states = set()
     complete_phases = 0
     complete_final_states = 0
-    run_ids_by_cell = {}
     for receipt_path in training_receipts:
         receipt = read_json(str(receipt_path))
         if not isinstance(receipt, dict) or receipt.get("schema_version") != "4.0":

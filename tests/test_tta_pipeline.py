@@ -20,9 +20,6 @@ import sys
 import unittest
 import tempfile
 import numpy as np
-import torch
-from sklearn.linear_model import LogisticRegression
-from sklearn.preprocessing import StandardScaler
 
 # Ensure repo root is in sys.path
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -34,7 +31,6 @@ from src.downstream.test_time_adaptation import (
     unsup_trimmed_bg_stats,
     TestTimeSelfCalibrator,
 )
-from src.downstream.detection.models import DetectionProbeBundle
 from src.evaluate import parse_args
 from src.evaluation.visualizations import (
     plot_detection_summary_map,

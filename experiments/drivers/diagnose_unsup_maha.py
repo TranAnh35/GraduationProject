@@ -51,7 +51,6 @@ from src.data.paired_dataset import corner_median_ref_patch
 from src.data.preprocessing import get_canonical_transformer, load_canonical_cscan_from_tdms
 from src.data.split import extract_file_metadata, get_canonical_train_val_test_splits
 from src.data.topologies import ConcentricStarTopology
-from src.downstream.test_time_adaptation import unsup_trimmed_bg_stats
 from src.evaluate import load_ground_truth_masks
 from src.models.cross_condition_jepa import CrossConditionJEPA
 from src.evaluation.downstream_benchmarks import compute_unsup_mahalanobis_scores

@@ -12,8 +12,7 @@ import json
 import csv
 import logging
 import subprocess
-from datetime import datetime
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 
 
 def get_git_revision_info() -> Dict[str, str]:

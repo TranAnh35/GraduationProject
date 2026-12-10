@@ -34,7 +34,6 @@ import argparse
 import glob
 import json
 import os
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -227,7 +226,6 @@ def compute_domain_support_distance(
     src_mat = np.stack([profiles[sid] for sid in source_ids if sid in profiles], axis=0)
     src_mu = np.mean(src_mat, axis=0)
     src_sd = np.std(src_mat, axis=0) + 1e-6
-    src_z = (src_mat - src_mu) / src_sd
 
     # LOO source distances
     loo_dists = []

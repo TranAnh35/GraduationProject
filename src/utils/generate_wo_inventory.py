@@ -7,7 +7,6 @@ import os
 import sys
 import json
 import glob
-import hashlib
 import platform
 import argparse
 import subprocess
@@ -19,7 +18,6 @@ if ROOT_DIR not in sys.path:
 from src.utils.manifest_utils import (
     compute_sha256,
     get_git_info,
-    normalize_rel_path,
 )
 
 

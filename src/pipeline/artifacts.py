@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Dict, Iterable, Mapping
+from typing import Any, Dict, Mapping
 
 from .exposure import build_pretraining_exposure, verify_global_pins, write_exposure_tables
 from .planner import expand_dag

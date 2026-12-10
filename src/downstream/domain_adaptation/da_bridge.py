@@ -249,7 +249,6 @@ def train_dann_model(
     - Step warmup_steps+1..warmup_steps+adapt_steps: Continued training with lambda_align.
     """
     torch.manual_seed(seed)
-    np_rng = np.random.RandomState(seed)
 
     model = DANNResidualModule(in_dim=in_dim, hidden_dim=64, dropout=0.1).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)

@@ -50,9 +50,8 @@ import sys
 import glob
 import json
 import csv
-import hashlib
 import argparse
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Tuple
 import numpy as np
 import torch
 import joblib
@@ -337,7 +336,7 @@ def main():
     all_master_rows: List[Dict[str, Any]] = []
 
     for seed in args.seeds:
-        print(f"\n" + "-" * 70)
+        print("\n" + "-" * 70)
         print(f"RUNNING BENCHMARK FOR SEED {seed}")
         print("-" * 70, flush=True)
 
@@ -634,20 +633,18 @@ def main():
                         const_median_r2 = med_cad_res.get("r2_score")
 
                     # Object-weighted constant controls (CAD 25 objects: mean 6.2 mm, median 6.0 mm)
-                    const_obj_mean_mae, const_obj_mean_r2 = None, None
-                    const_obj_med_mae, const_obj_med_r2 = None, None
+                    const_obj_mean_mae = None
+                    const_obj_med_mae = None
 
                     obj_mean_map = np.full(gt.shape, 6.2, dtype=np.float32)
                     obj_mean_res = compute_cad_instance_sizing(obj_mean_map, cad_cfg)
                     if obj_mean_res.get("object_count", 0) > 0:
                         const_obj_mean_mae = obj_mean_res.get("mae_mm")
-                        const_obj_mean_r2 = obj_mean_res.get("r2_score")
 
                     obj_med_map = np.full(gt.shape, 6.0, dtype=np.float32)
                     obj_med_res = compute_cad_instance_sizing(obj_med_map, cad_cfg)
                     if obj_med_res.get("object_count", 0) > 0:
                         const_obj_med_mae = obj_med_res.get("mae_mm")
-                        const_obj_med_r2 = obj_med_res.get("r2_score")
 
                 row = {
                     "seed": seed,

@@ -9,10 +9,8 @@ Implements all 5 Core NDT Tasks on Frozen Foundation Latents (Zero metadata):
 5. Task 4: Unsupervised Mahalanobis Anomaly Distance & Contrast-to-Noise Ratio (CNR).
 """
 
-import os
-import json
 import warnings
-from typing import Dict, List, Tuple, Any, Optional
+from typing import Dict, Tuple, Any, Optional
 import numpy as np
 from scipy import ndimage as ndi
 

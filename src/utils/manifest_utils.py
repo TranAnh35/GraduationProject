@@ -10,7 +10,7 @@ import sys
 import json
 import hashlib
 import subprocess
-from typing import Dict, List, Any, Optional, Set, Tuple
+from typing import Dict, List, Any, Optional
 
 SCHEMA_VERSION = "2.0.0"
 

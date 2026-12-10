@@ -32,7 +32,6 @@ def resolve_git_commit(project_root: Union[str, Path]) -> str:
     )
     revision = result.stdout.strip()
     if result.returncode != 0 or len(revision) not in (40, 64) or any(ch not in "0123456789abcdefABCDEF" for ch in revision):
-        detail = result.stderr.strip() or f"git exited with {result.returncode}"
         return "unknown"
     return revision.lower()
 

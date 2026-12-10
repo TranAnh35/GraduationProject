@@ -36,7 +36,7 @@ import sys
 import glob
 import json
 import argparse
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Optional
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -61,9 +61,7 @@ from src.data.split import (
 from src.data.topologies import get_spatial_topology_offsets
 from src.utils.manifest_utils import compute_sha256
 from src.evaluation.cscan_extractor import CScanFeatureExtractor
-from src.downstream.test_time_adaptation import unsup_trimmed_bg_stats
 from src.evaluation.downstream_benchmarks import (
-    DownstreamBenchmarkSuite,
     evaluate_anomaly_scores,
 )
 from src.evaluate import load_ground_truth_masks
@@ -103,7 +101,6 @@ def audit_r2a_mask_dependence(
 
     H, W, T = cscan.shape
     offsets = get_spatial_topology_offsets(model.config.spatial_topology)
-    num_probes = len(offsets)
 
     # 1. Synthetic Fixture (Reviewer identical check for exact cross-validation)
     x_synth = torch.randn(4, 25, T, device=device)

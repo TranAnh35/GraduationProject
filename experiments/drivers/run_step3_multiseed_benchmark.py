@@ -49,7 +49,6 @@ if _DRIVER_REPO not in _sys.path:
 import argparse
 import gc
 import json
-import os
 import shutil
 import time
 from pathlib import Path

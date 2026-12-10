@@ -6,10 +6,9 @@ checkpoints into Restricted (Base Domain) vs Full (All-Condition) groups.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 import hashlib
-import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 import torch

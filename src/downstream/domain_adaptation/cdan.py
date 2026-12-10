@@ -10,7 +10,7 @@ from typing import Tuple
 import torch
 import torch.nn as nn
 import numpy as np
-from .dann import ReverseGrad, grad_reverse
+from .dann import grad_reverse
 
 
 class CDANModel(nn.Module):

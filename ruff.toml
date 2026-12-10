@@ -1,22 +1,23 @@
 # Static analysis policy for PECT-JEPA (layer 2 of the correctness stack).
 #
-# Only the two pyflakes classes that always indicate a *bug* are gated:
-#   F821 undefined-name        - a name that does not exist (unresolvable annotation,
-#                                latent NameError on a rare branch)
-#   F811 redefined-while-unused - a second definition silently shadowing the first
+# The whole pyflakes set is gated, at zero findings:
+#   F401 unused-import        - 89 removed in the 41eb710.. cleanup; the package
+#                               re-exports in models/adaptation/__init__.py are
+#                               declared in `__all__` instead of being flagged
+#   F811 redefined-while-unused
+#   F821 undefined-name       - found a real bug (an unresolved `Dict` annotation)
+#   F841 unused-variable      - 28 reviewed one by one; three looked like dropped
+#                               work (a constant-baseline R2 that was computed and
+#                               thrown away) and are noted in the commit message
 #
-# Deliberately NOT gated yet (backlog, reported but not enforced):
-#   F401 unused-import  ~89   - most are `__init__` re-exports; a bulk `--fix` would
-#                               delete imports that callers use through the package
-#   F841 unused-variable ~28  - dead computations, but several sit in analysis code
-#                               kept for provenance
-# Run them with:  python -m ruff check --select F401,F841 --no-cache src tests
-#
-# Whole-repo type checking (mypy) is intentionally absent: 28k LOC of numpy/torch
-# numerical code with no stubs returns little signal per unit of ignore-comments.
+# Not gated on purpose:
+#   whole-repo mypy - 28k LOC of numpy/torch numerical code with no stubs returns
+#                     little signal per unit of ignore-comments.
+#   formatting      - a repo-wide reformat would cost the `git blame` that carries
+#                     the per-experiment provenance comments.
 
 target-version = "py310"
 line-length = 120
 
 [lint]
-select = ["F821", "F811"]
+select = ["F"]

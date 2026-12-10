@@ -4,13 +4,10 @@ Converts any [270, 270, 128] C-scan into a dense latent representation tensor [2
 in sub-second GPU time using coordinate broadcasting and batched forward passes.
 """
 
-import math
-from typing import Optional
-from src.pipeline.progress import progress
+from src.utils.progress import progress
 
 import numpy as np
 import torch
-import torch.nn as nn
 from ..data.topologies import ConcentricStarTopology
 from ..models.cross_condition_jepa import CrossConditionJEPA, corner_background_energy
 

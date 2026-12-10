@@ -24,7 +24,7 @@ try:
     from ..evaluation.score import score_prediction
     from ..models.legacy_inference import compute_module_state_sha256
     from ..pipeline.diagnostics import run_source_diagnostics
-    from ..pipeline.features import FrozenFeatureMapExtractor, load_pinned_frozen_jepa, sha256_file
+    from ..pipeline.features import load_pinned_frozen_jepa, sha256_file
     from ..pipeline.runner import _slug
     from ..pipeline.pilot import _commit_prediction, _direct_feature_map, _predict_complete_scan
     from ..pipeline.runtime import ContextRuntime, resolve_arm_context
@@ -37,7 +37,7 @@ except ImportError:
     from evaluation.score import score_prediction
     from models.legacy_inference import compute_module_state_sha256
     from pipeline.diagnostics import run_source_diagnostics
-    from pipeline.features import FrozenFeatureMapExtractor, load_pinned_frozen_jepa, sha256_file
+    from pipeline.features import load_pinned_frozen_jepa, sha256_file
     from pipeline.runner import _slug
     from pipeline.pilot import _commit_prediction, _direct_feature_map, _predict_complete_scan
     from pipeline.runtime import ContextRuntime, resolve_arm_context
@@ -1353,7 +1353,6 @@ def run_main_evaluation(
     )
     arms = list(roles["arms"])
     groups = list(roles["source_groups"])
-    group_by_id = {str(group["source_group_id"]): group for group in groups}
     prediction_rows: list[dict[str, Any]] = []
     calibration_rows: list[dict[str, Any]] = []
     base_cells = len(roles["arms"]) * len(config.data["families"]) * len(config.data["algorithms"]) * len(config.data["downstream_seeds"])

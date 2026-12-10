@@ -45,12 +45,8 @@ BASELINE = {
         "legacy UDA feature path reuses pipeline.evaluation helpers",
     "src.evaluation.checkpoint_registry -> pipeline":
         "the registry resolves upstream run directories through pipeline paths",
-    "src.evaluation.cscan_extractor -> pipeline":
-        "display-only import of pipeline.progress (rich bar); move it to utils/",
     "src.evaluation.downstream_benchmarks -> downstream":
         "evaluation scores the downstream heads (layer 2 vs 3)",
-    "src.evaluation.metrics -> pipeline":
-        "display-only import of pipeline.progress (rich bar); move it to utils/",
     "src.evaluation.score -> pipeline":
         "score() is invoked by the pipeline and shares its path helpers",
     "src.models.legacy_inference -> pipeline":

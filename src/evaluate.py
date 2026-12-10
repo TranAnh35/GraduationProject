@@ -71,8 +71,6 @@ from src.downstream.test_time_adaptation import (
 from src.evaluation.cscan_extractor import CScanFeatureExtractor
 from src.utils.manifest_utils import (
     compute_sha256,
-    normalize_rel_path,
-    build_protocol_manifest,
     canonical_file_identity,
 )
 from src.evaluation.downstream_benchmarks import (
@@ -82,17 +80,12 @@ from src.evaluation.downstream_benchmarks import (
 )
 from src.evaluation.raw_signal_features import (
     extract_cscan_raw_features,
-    extract_all_raw_heatmaps,
 )
 from src.evaluation.visualizations import (
     AsyncPlotSaver,
-    plot_probability_heatmap,
     plot_detection_summary_map,
-    plot_raw_multi_method_heatmaps,
-    plot_cscan_anomaly_map,
     plot_sizing_calibration,
     plot_defect_contours_and_iou,
-    plot_uda_summary_map,
     plot_tta_summary_map,
 )
 
@@ -596,8 +589,8 @@ def validate_readout_bundle(
     if not bundle_ckpt_sha256 or not bundle_split_mode or not bundle_fit_scope or not bundle_fit_files:
         if not getattr(args, "allow_legacy_readout", False):
             raise ValueError(
-                f"Readout bundle lacks required provenance metadata (checkpoint hash/split mode/fit scope/fit files). "
-                f"To evaluate legacy unverified readouts, specify --allow_legacy_readout=True."
+                "Readout bundle lacks required provenance metadata (checkpoint hash/split mode/fit scope/fit files). "
+                "To evaluate legacy unverified readouts, specify --allow_legacy_readout=True."
             )
         print("  [WARN] Bundle lacks provenance metadata; marked as provenance_unverified=True")
         return True  # unverified
@@ -848,8 +841,6 @@ def main():
         print(f"  [INFO] Loading pre-trained downstream models from: {downstream_dir}")
         bundle = joblib.load(os.path.join(downstream_dir, "standard_probes.joblib"))
         readout_cfg = bundle.get("readout_config", {})
-        bundle_ckpt_sha256 = readout_cfg.get("checkpoint_sha256")
-        bundle_split_mode = readout_cfg.get("split_mode")
         curr_ckpt_sha256 = compute_sha256(ckpt_path) if os.path.isfile(ckpt_path) else None
 
         provenance_unverified = validate_readout_bundle(
@@ -959,14 +950,14 @@ def main():
         X_train_size_tta = np.concatenate(train_size_x_tta, axis=0) if train_size_x_tta else None
         y_train_size = np.concatenate(train_size_y, axis=0) if train_size_y else None
 
-        print(f"\n  [Train Pool Aggregation]")
+        print("\n  [Train Pool Aggregation]")
         print(f"  - Defect Detection samples: {len(y_train_det)} (Defects: {np.sum(y_train_det == 1)}, Sound: {np.sum(y_train_det == 0)})")
         if y_train_size is not None:
             print(f"  - Flaw Sizing samples:      {len(y_train_size)} defect pixels")
         ref_energy = float(np.median(train_energies)) if train_energies else 0.0
         print(f"  - Latent regime reference (median scan E||z||^2): {ref_energy:.1f}", flush=True)
 
-        print(f"  Fitting Dual Readouts (Raw & TTA Calibrated)...", flush=True)
+        print("  Fitting Dual Readouts (Raw & TTA Calibrated)...", flush=True)
         raw_readouts = suite.fit_global_readouts(
             X_det=X_train_det_raw,
             y_det=y_train_det,

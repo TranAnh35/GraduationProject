@@ -15,7 +15,7 @@ import os
 import time
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Dict, Any
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
@@ -503,8 +503,6 @@ def plot_defect_contours_and_iou(
         y_pred_raw = (p_val >= best_tau).astype(int)
         raw_iou = float(jaccard_score(y_true, y_pred_raw, zero_division=0))
         raw_dice = float(f1_score(y_true, y_pred_raw, zero_division=0))
-        raw_prec = float(precision_score(y_true, y_pred_raw, zero_division=0))
-        raw_rec = float(recall_score(y_true, y_pred_raw, zero_division=0))
 
         raw_bin_map = (p_disp >= best_tau).astype(int)
         clean_bin_map = apply_spatial_coherence_filter(raw_bin_map, min_area=min_defect_area)
@@ -516,13 +514,12 @@ def plot_defect_contours_and_iou(
         clean_rec = float(recall_score(y_true, y_pred_clean, zero_division=0))
 
         sound_mask = (y_true == 0)
-        sound_fpr_raw = float(np.mean(y_pred_raw[sound_mask])) if np.sum(sound_mask) > 0 else 0.0
         sound_fpr_clean = float(np.mean(y_pred_clean[sound_mask])) if np.sum(sound_mask) > 0 else 0.0
     else:
         best_tau = 0.5
-        raw_iou, raw_dice, raw_prec, raw_rec = 0.0, 0.0, 0.0, 0.0
+        raw_iou, raw_dice = 0.0, 0.0
         clean_iou, clean_dice, clean_prec, clean_rec = 0.0, 0.0, 0.0, 0.0
-        sound_fpr_raw, sound_fpr_clean = 0.0, 0.0
+        sound_fpr_clean = 0.0
         raw_bin_map = np.zeros_like(p_disp, dtype=int)
         clean_bin_map = np.zeros_like(p_disp, dtype=int)
 

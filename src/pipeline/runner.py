@@ -24,7 +24,7 @@ import torch
 try:
     from ..models.legacy_inference import compute_module_state_sha256
     from ..pipeline.features import load_pinned_frozen_jepa, sha256_file
-    from ..pipeline.runtime import ContextRuntime, resolve_arm_context, resolve_source_context
+    from ..pipeline.runtime import ContextRuntime, resolve_arm_context
     from ..pipeline.providers import grid_epoch_update_count
     from ..pipeline.training import (
         branch_from_shared_warmup, make_model, model_from_payload, seed_everything, train_phase,
@@ -33,7 +33,7 @@ try:
 except ImportError:
     from models.legacy_inference import compute_module_state_sha256
     from pipeline.features import load_pinned_frozen_jepa, sha256_file
-    from pipeline.runtime import ContextRuntime, resolve_arm_context, resolve_source_context
+    from pipeline.runtime import ContextRuntime, resolve_arm_context
     from pipeline.providers import grid_epoch_update_count
     from pipeline.training import branch_from_shared_warmup, make_model, model_from_payload, seed_everything, train_phase
     from pipeline.artifacts import atomic_json, project_root
@@ -388,7 +388,6 @@ def run_main_training(
     arms = list(roles["arms"])
     if not source_groups or not arms:
         raise ValueError("PECT core training requires at least one source group and one transfer arm.")
-    group_by_id = {str(group["source_group_id"]): group for group in source_groups}
     source_states: Dict[tuple[str, str, int], tuple[Path, Dict[str, Any]]] = {}
     warmup_states: Dict[tuple[str, str, int], tuple[Path, Dict[str, Any]]] = {}
     phase_summaries: list[Dict[str, Any]] = []

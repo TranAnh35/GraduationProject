@@ -28,15 +28,14 @@ Strictly adheres to:
 """
 from __future__ import annotations
 
-from src.pipeline.progress import progress
+from src.utils.progress import progress
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from enum import Enum
 import math
 from collections.abc import Mapping
 from os import PathLike
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
-import warnings
 
 import numpy as np
 from scipy import ndimage as ndi
@@ -45,8 +44,6 @@ from scipy.stats import pearsonr
 from sklearn.metrics import (
     average_precision_score,
     roc_auc_score,
-    roc_curve,
-    precision_recall_curve,
 )
 
 

@@ -23,7 +23,7 @@ import sys
 import glob
 import json
 import argparse
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, Tuple
 import numpy as np
 import torch
 from tqdm import tqdm
@@ -36,7 +36,6 @@ if ROOT_DIR not in sys.path:
 from src.configs.config import CrossConditionConfig
 from src.models.cross_condition_jepa import CrossConditionJEPA
 from src.data.preprocessing import (
-    load_canonical_cscan_from_tdms,
     get_canonical_transformer,
 )
 from src.data.split import (
@@ -67,7 +66,6 @@ from src.downstream.detection.models import DetectionProbeBundle
 from src.downstream.sizing.models import SizingRegressorBundle
 from src.downstream.test_time_adaptation import (
     unsup_trimmed_bg_stats,
-    TestTimeSelfCalibrator,
 )
 
 from sklearn.linear_model import LogisticRegression, Ridge

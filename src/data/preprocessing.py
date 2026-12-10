@@ -7,7 +7,7 @@ so that all C-scans [270, 270, C] strictly align with CAD ground-truth masks.
 import os
 import csv
 import hashlib
-from typing import Dict, Any, Optional, Tuple, List
+from typing import Dict, Any, Optional, List
 from pathlib import Path
 import numpy as np
 
@@ -94,7 +94,7 @@ def resolve_transform_csv_path(
         attempted.append(str(cwd_rel))
 
     raise FileNotFoundError(
-        f"Authoritative canonical transform CSV not found! Attempted paths:\n"
+        "Authoritative canonical transform CSV not found! Attempted paths:\n"
         + "\n".join(f"  - {a}" for a in attempted)
         + "\nPlease set PECT_TRANSFORM_CSV or run within the PECT-JEPA repository."
     )
@@ -269,7 +269,6 @@ class CanonicalCoordinateTransformer:
     def audit_coverage(self, file_paths: List[str]) -> Dict[str, Any]:
         """Audits registration coverage and effective transforms for a list of TDMS files."""
         records = {}
-        all_matched = True
         for fp in file_paths:
             t = self.get_transform(fp, allow_fallback=False)
             records[fp] = {

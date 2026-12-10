@@ -5,8 +5,6 @@ Deterministic Verification Tests for Closed-form CORAL and DANN N0/N1 (WO-202610
 import os
 import sys
 import numpy as np
-import torch
-import copy
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if ROOT_DIR not in sys.path:
@@ -14,7 +12,6 @@ if ROOT_DIR not in sys.path:
 
 from src.downstream.domain_adaptation.da_bridge import (
     ClosedFormCORAL,
-    DANNResidualModule,
     train_dann_model,
 )
 

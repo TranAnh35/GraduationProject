@@ -13,8 +13,8 @@ from typing import Any, Dict, Mapping
 
 from .inventory import build_inventory
 from .protocols import build_roles
-from .config import PROFILE, PipelineConfig
-from .progress import ProgressDisplay, activity, progress
+from .config import PipelineConfig
+from .progress import ProgressDisplay, activity
 from rich.console import Console
 from rich.file_proxy import FileProxy
 from .artifacts import (
@@ -273,7 +273,7 @@ def _ensure_production_pilot(
     if existing is not None:
         return existing
     from .pilot import run_bounded_pilot
-    report = run_bounded_pilot(
+    run_bounded_pilot(
         config, root, inventory, roles, preflight,
         updates_per_phase=64, scope="PILOT", run_dense_prediction=True,
         run_smoke_integration=False, resume=resume,

@@ -13,12 +13,10 @@ Incorporates:
 
 import os
 import sys
-import time
 import math
 from typing import Dict, Any, Optional, List
 import numpy as np
 import torch
-import torch.nn as nn
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
@@ -30,7 +28,7 @@ from ...evaluation.visualizations import plot_training_curves
 from ...evaluation.cscan_extractor import CScanFeatureExtractor
 from ...evaluation.downstream_benchmarks import DownstreamBenchmarkSuite
 from ...data.topologies import get_spatial_topology_offsets as _get_offsets
-from .diagnostics import compute_svd_diagnostics, compute_latent_snr
+from .diagnostics import compute_svd_diagnostics
 
 
 def _ramp_scale(epoch: int, start_epoch: int, ramp_epochs: int) -> float:
@@ -335,7 +333,6 @@ class CrossConditionTrainer:
         total_epochs: int,
     ) -> Dict[str, float]:
         self.model.train()
-        total_batches = len(loader)
 
         # Runtime: accumulate loss sums as GPU-side float64 scalars and sync to
         # CPU only once per LOG_EVERY batches for the progress bar (plus once

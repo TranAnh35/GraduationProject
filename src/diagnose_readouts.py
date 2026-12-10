@@ -51,7 +51,6 @@ if ROOT_DIR not in sys.path:
 from src.configs.config import CrossConditionConfig
 from src.models.cross_condition_jepa import CrossConditionJEPA
 from src.data.preprocessing import (
-    load_canonical_cscan_from_tdms,
     get_canonical_transformer,
 )
 from src.data.split import (
@@ -294,7 +293,6 @@ def main():
         hard_x.append(flat[topk])
         hard_fp += [fp] * k
     X_hard = np.concatenate(hard_x, axis=0)
-    y_hard = np.zeros(len(X_hard), dtype=np.int64)
     pos_all = np.concatenate([p["X"][p["y"] == 1] for p in pool_parts], axis=0)
     pos_fp = []
     for p in pool_parts:
@@ -343,7 +341,6 @@ def main():
         topk = snd[np.argpartition(-p, k - 1)[:k]]
         hard_xh.append(flat[topk])
     X_hard_h = np.concatenate(hard_xh, axis=0)
-    y_hard_h = np.zeros(len(X_hard_h), dtype=np.int64)
     fill_xh = []
     fill_n_h = max(0, min(budget - len(X_hard_h), 10 ** 9))
     for fp in train_eval_files:

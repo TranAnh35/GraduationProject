@@ -339,7 +339,6 @@ def score_object_sizing(
 
     def metrics(errors: Sequence[float], values: Sequence[float], truths: Sequence[float]) -> dict[str, Any]:
         error_array = np.asarray(errors, dtype=np.float64)
-        pred_array = np.asarray(values, dtype=np.float64)
         truth_array = np.asarray(truths, dtype=np.float64)
         if not error_array.size:
             return {"mae_mm": None, "rmse_mm": None, "r2": None, "valid_count": 0}

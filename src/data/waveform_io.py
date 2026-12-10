@@ -50,10 +50,9 @@ def read_tdms_1d_waveforms(
             f = float(infor[0])
             sampling = float(infor[1])
             sX = int(infor[2])
-            sY = int(infor[3])
             samples = int(sampling / f)
         else:
-            sX, sY, samples = 300, 300, 500
+            sX, _, samples = 300, 300, 500
 
         if "Waveform" in tdms_file:
             raw_data = tdms_file["Waveform"].channels()[0][:]

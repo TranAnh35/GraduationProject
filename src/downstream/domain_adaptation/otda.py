@@ -9,9 +9,7 @@ vectorized Sinkhorn-Knopp iterations in PyTorch.
 
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 import numpy as np
-from typing import Tuple, Optional
 
 
 def sinkhorn_knopp(cost_matrix: torch.Tensor, epsilon: float = 0.1, max_iter: int = 50) -> torch.Tensor:

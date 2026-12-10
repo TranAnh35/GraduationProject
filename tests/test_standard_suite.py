@@ -11,7 +11,6 @@ from src.evaluation.standard_suite import (
     _otsu_threshold_1d,
     compute_detrend_l2_score_maps,
     eval_multitask_sizing,
-    eval_rivet_clutter_rejection,
     eval_unsupervised_mahalanobis_task,
     extract_multiring_descriptor,
     extract_unthresholded_candidates,

@@ -32,7 +32,6 @@ from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from ..data.split import extract_file_metadata
 from .downstream_benchmarks import compute_unsup_mahalanobis_scores
 from .metrics import (
     GroundTruthObject,

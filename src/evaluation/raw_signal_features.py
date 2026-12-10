@@ -10,7 +10,7 @@ the multi-waveform physical invariant (GEMINI.md): temporal slicing breaks under
 frequency dispersion and Gaussian centered wavepackets.
 """
 
-from typing import Dict, Any, Optional, Tuple
+from typing import Dict
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
 

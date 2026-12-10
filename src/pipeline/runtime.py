@@ -4,7 +4,6 @@ from .progress import activity, file_label, progress, readable, set_context
 
 from .paths import validate_run_root
 
-import hashlib
 import json
 import os
 from collections import OrderedDict

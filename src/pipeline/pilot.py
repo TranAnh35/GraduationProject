@@ -768,17 +768,6 @@ def _run_smoke_prediction_score_bundle_chains(
             )
             threshold = float(compute_otsu_threshold(calibration_map))
             object_threshold = float(compute_otsu_threshold(gaussian_filter(calibration_map, sigma=0.7)))
-            identity = {
-                "family_id": family, "algorithm": algorithm, "cohort": cohort or "direct",
-                "jepa_checkpoint_sha256": frozen_models[cohort].checkpoint_sha256 if cohort else None,
-                "jepa_state_sha256": frozen_models[cohort].state_sha256 if cohort else None,
-                "source_reference_id": runtime.reference["identity"],
-                "transform_sha256": runtime.transform_sha256,
-                "source_calibration_scan_id": calibration_id,
-                "source_calibration_raw_sha256": runtime.scan_by_id[calibration_id]["sha256"],
-                "source_calibration_threshold_method": "Otsu/no-labels",
-                "source_calibration_threshold": threshold,
-            }
             chain_dir = output_root / "chains" / _slug(runtime.arm_id) / _slug(family) / _slug(algorithm)
             report_progress({"stage": "bundle_export", "detail": "exporting_portable_bundle"})
             if family == "direct":
@@ -1089,7 +1078,6 @@ def run_bounded_pilot(
         "pilot_weights_reused_in_main": False,
     }
     atomic_json(output_root / "pilot_limits.json", limits)
-    group_ids = {arm["arm_id"]: arm["source_group_id"] for arm in selected_arms}
     runtimes = {
         arm["arm_id"]: ContextRuntime(
             config, inventory, group_by_id[str(arm["source_group_id"])], arm,
@@ -1100,7 +1088,6 @@ def run_bounded_pilot(
 
     runs: list[Dict[str, Any]] = []
     final_models: Dict[tuple[str, str, str], tuple[Path, Dict[str, Any]]] = {}
-    start_campaign = time.monotonic()
 
     def resume_phase(checkpoint_dir: Path) -> bool:
         if not resume:

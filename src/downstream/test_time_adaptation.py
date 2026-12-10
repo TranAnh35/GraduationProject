@@ -18,8 +18,7 @@ Test-Time Adaptation (TTA) solves this via Unsupervised Spatial Self-Calibration
 """
 
 import numpy as np
-from typing import Tuple, Dict, Any, Optional
-import torch
+from typing import Tuple, Optional
 
 
 def whiten_matrix(cov: np.ndarray, eps: float = 1e-2) -> np.ndarray:

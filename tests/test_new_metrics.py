@@ -158,7 +158,7 @@ class TestNewEvaluationMetrics(unittest.TestCase):
                 ax.plot([0, 1], [0, 1])
                 fig.savefig(path)
 
-            fut = saver.submit(dummy_save, out_path)
+            saver.submit(dummy_save, out_path)
             saver.wait_all()
             saver.shutdown()
             self.assertTrue(os.path.exists(out_path))
