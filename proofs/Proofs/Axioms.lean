@@ -34,6 +34,10 @@ import Proofs
 #print axioms PECT.zToken_separates_affine_class
 #print axioms PECT.affine_latent_linearly_decodable
 #print axioms PECT.decodable_separates
+#print axioms PECT.pair_diff_condition_close
+#print axioms PECT.summary_anchors_do_not_determine
+#print axioms PECT.conditioned_zero_not_decodable
+#print axioms PECT.wdOnly_iterate
 #print axioms PECT.samplesPerScan_eq
 #print axioms PECT.exists_pixel_outside_defect
 #print axioms PECT.no_condition_only_gt

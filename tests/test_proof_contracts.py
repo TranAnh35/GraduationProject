@@ -117,6 +117,10 @@ ENFORCED_THEOREMS = (
     "zToken_separates_affine_class",
     "affine_latent_linearly_decodable",
     "decodable_separates",
+    "pair_diff_condition_close",
+    "summary_anchors_do_not_determine",
+    "conditioned_zero_not_decodable",
+    "wdOnly_iterate",
 )
 
 
@@ -274,6 +278,24 @@ class TestPopulationZScoreContract(unittest.TestCase):
             normalize_waveforms(self.x, "zscore")[1],
             atol=1e-5,
         )
+
+
+class TestSummaryAnchorsUndetermined(unittest.TestCase):
+    """`summary_anchors_do_not_determine`: probes (0,2) and (-2,0) share z-score,
+    mean-square energy and span, but differ in mean — the implemented summary
+    anchors cannot distinguish them, exact mean/std anchors can."""
+
+    def test_counterexample_pair(self):
+        x = np.array([[0.0, 2.0]])
+        y = np.array([[-2.0, 0.0]])
+        zx = normalize_waveforms(x, "zscore")
+        zy = normalize_waveforms(y, "zscore")
+        np.testing.assert_allclose(zx, zy, atol=1e-12)
+        self.assertAlmostEqual(float(np.mean(x ** 2)), float(np.mean(y ** 2)), places=12)
+        self.assertAlmostEqual(float(x.max() - x.min()), float(y.max() - y.min()), places=12)
+        self.assertNotAlmostEqual(float(x.mean()), float(y.mean()), places=6)
+        # exact anchors separate them
+        self.assertFalse(np.allclose([x.mean(), x.std()], [y.mean(), y.std()]))
 
 
 class TestTokenizerLocalityContract(unittest.TestCase):

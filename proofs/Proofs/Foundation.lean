@@ -189,6 +189,26 @@ theorem obs_specimen_diff_close (N : C → ι → ℝ) (S : P → ι → ℝ) (I
     _ ≤ eps + eps := add_le_add h1 h2
     _ = 2 * eps := by ring
 
+/-- **Pair differences are recovered up to the interaction.** At fixed specimen, the
+observed condition difference differs from the true condition-response difference by
+at most `2 * eps`. This is the quantitative content of pair training: a directed pair
+(A→B, same specimen) identifies the condition change exactly up to interaction —
+which, measured at defect-probe level, is where pair training is strong for
+sensor/lift-off changes and weak across waveform changes (P1). -/
+theorem pair_diff_condition_close (N : C → ι → ℝ) (S : P → ι → ℝ) (I : C → P → ι → ℝ)
+    {eps : ℝ} (hI : BoundedInteraction I eps) (p : P) (c₁ c₂ : C) (i : ι) :
+    |(fundObs N S I c₂ p i - fundObs N S I c₁ p i) - (N c₂ i - N c₁ i)| ≤ 2 * eps := by
+  have h1 := hI c₂ p i
+  have h2 := hI c₁ p i
+  have heq : (fundObs N S I c₂ p i - fundObs N S I c₁ p i) - (N c₂ i - N c₁ i)
+      = I c₂ p i - I c₁ p i := by
+    unfold fundObs
+    ring
+  rw [heq]
+  calc |I c₂ p i - I c₁ p i| ≤ |I c₂ p i| + |I c₁ p i| := abs_sub _ _
+    _ ≤ eps + eps := add_le_add h1 h2
+    _ = 2 * eps := by ring
+
 /-- **Factorial mean decomposition.** Averaging the observation over all conditions
 isolates the specimen component plus the mean condition response plus the mean
 interaction. With `eps` small this is the identification formula of the factorial
@@ -473,6 +493,42 @@ theorem zToken_separates_affine_class {ι : Type*} [Fintype ι] [Nonempty ι]
   intro ht
   exact h (zToken_determines_waveform x y hsy ht)
 
+/-- Mean square of a probe waveform (the implemented energy anchor is
+monotone in this quantity: `log1p(mean(x^2))`). -/
+noncomputable def meanSq {ι : Type*} [Fintype ι] (x : ι → ℝ) : ℝ :=
+  (∑ i, (x i) ^ 2) / (Fintype.card ι : ℝ)
+
+/-- Span of a two-sample probe (the implemented peak-to-peak anchor is monotone in
+the range; stated for `Fin 2` where the counterexample lives). -/
+noncomputable def span2 (x : Fin 2 → ℝ) : ℝ :=
+  max (x 0) (x 1) - min (x 0) (x 1)
+
+/-- **Summary anchors do not determine the affine class.** The implemented anchors
+(energy `log1p(meanSq)`, peak-to-peak range) do *not* recover what the z-score
+erases: the probes `(0, 2)` and `(-2, 0)` have identical z-scores, identical mean
+square and identical span, yet different means — so no decoder reading
+(z-score, energy, range) can distinguish them, while the exact mean/std anchors of
+`zToken` can (`zToken_determines_waveform`). This is the formal gap between the
+implemented anchor set and exact affine recovery, and it is also the formal
+justification for adding exact level/scale anchors (or accepting the ambiguity). -/
+theorem summary_anchors_do_not_determine :
+    ∃ x y : Fin 2 → ℝ, x ≠ y
+      ∧ (∀ i, zscore x i = zscore y i)
+      ∧ meanSq x = meanSq y
+      ∧ span2 x = span2 y
+      ∧ popMean x ≠ popMean y := by
+  refine ⟨fun i => if i = 0 then 0 else 2, fun i => if i = 0 then -2 else 0, ?_, ?_, ?_, ?_, ?_⟩
+  · intro h
+    have h0 := congrFun h 0
+    simp at h0
+  · intro i
+    fin_cases i <;>
+      simp [zscore, popMean, popVar, popStd, Fin.sum_univ_two] <;> norm_num
+  · simp [meanSq, Fin.sum_univ_two]
+  · simp [span2]
+  · simp [popMean, Fin.sum_univ_two]
+    norm_num
+
 /-! ## L2 (continued). Readout: representation quality is best-readout risk -/
 
 /-- A latent `z` linearly decodes the specimen response `S` if an affine readout
@@ -507,6 +563,36 @@ theorem decodable_separates (z : C → P → ℝ) (S : P → ℝ)
   apply hS
   rw [← hab c p₁, ← hab c p₂, hz]
 
+/-- **Zero conditioned risk does not imply a decodable encoder.** The latent
+`E(c,p) = N(c) + S(p)` (the raw observation itself) is perfectly predictable —
+the predictor `F(z, t) = z` reconstructs the target with zero error for every
+condition token — yet it is not linearly decodable to the specimen response when
+both responses actually vary: any affine readout constant across conditions would
+force either the slope or the response difference to vanish. So a conditioned (or
+even token-free identity) JEPA objective can be fully minimised by an encoder that
+learned no condition-invariant specimen structure at all. Readout decodability,
+not pretraining risk, is the property that must be measured — this is the scalar
+mechanism behind `conditioned_optimum_does_not_imply_invariance`, stated at the
+level of the encoder the readout actually sees. -/
+theorem conditioned_zero_not_decodable (N : C → ℝ) (S : P → ℝ)
+    (hN : ∃ c₁ c₂ : C, N c₁ ≠ N c₂) (hS : ∃ p₁ p₂ : P, S p₁ ≠ S p₂) :
+    ∃ E : C → P → ℝ, (∃ F : ℝ → ℝ → ℝ, ∀ c p t, F (E c p) t = N c + S p)
+      ∧ ¬ LinearlyDecodable E S := by
+  refine ⟨fun c p => N c + S p, ⟨fun z _ => z, fun c p t => rfl⟩, ?_⟩
+  rintro ⟨a, b, hab⟩
+  obtain ⟨c₁, c₂, hN⟩ := hN
+  obtain ⟨p₁, p₂, hS⟩ := hS
+  have h1 := hab c₁ p₁
+  have h2 := hab c₂ p₁
+  have hsub : a * (N c₁ - N c₂) = 0 := by linarith
+  rcases mul_eq_zero.mp hsub with ha | hsub2
+  · have e1 := hab c₁ p₁
+    have e2 := hab c₁ p₂
+    rw [ha] at e1 e2
+    simp at e1 e2
+    exact hS (e1.symm.trans e2)
+  · exact hN (sub_eq_zero.mp hsub2)
+
 /-! ## L4. Optimisation reach: a component the loss does not curve toward is never learned -/
 
 /-- **Zero-curvature components are unreachable.** On the diagonal-quadratic
@@ -525,5 +611,28 @@ theorem zero_curvature_never_learns {ι : Type*} [Fintype ι]
     linarith
   rw [this]
   simp
+
+/-- Weight-decay-only recurrence: AdamW applied to a parameter whose data gradient
+is identically zero (both Adam moment states remain zero, so the Adam term vanishes
+and only decoupled decay acts). -/
+def wdOnly (eta lam : ℝ) (θ : ℝ) : ℝ :=
+  (1 - eta * lam) * θ
+
+/-- **Untouched parameters decay, they do not learn.** Under weight-decay-only
+dynamics the parameter shrinks geometrically to zero: components of the network that
+no loss term curves toward (zero-curvature directions of the theorem above) are not
+preserved by AdamW either — they are erased toward the origin at rate
+`eta * lam` per step. Optimiser choice therefore changes the fate of unreachable
+components (frozen under plain GD, erased under AdamW) but never makes them learn:
+no optimiser guarantee covers components the objective does not reach. -/
+theorem wdOnly_iterate (eta lam θ0 : ℝ) (t : ℕ) :
+    (wdOnly eta lam)^[t] θ0 = (1 - eta * lam) ^ t * θ0 := by
+  induction t generalizing θ0 with
+  | zero => simp [wdOnly]
+  | succ t ih =>
+    rw [Function.iterate_succ_apply, ih]
+    unfold wdOnly
+    rw [pow_succ]
+    ring
 
 end PECT
