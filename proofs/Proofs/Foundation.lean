@@ -209,6 +209,59 @@ theorem pair_diff_condition_close (N : C → ι → ℝ) (S : P → ι → ℝ) 
     _ ≤ eps + eps := add_le_add h1 h2
     _ = 2 * eps := by ring
 
+/-- **Rectangle composition (anchor design).** Given the `2×2` factorial rectangle
+`(c₁,p₁), (c₁,p₂), (c₂,p₁)` as anchors, the fourth corner is predicted by addition
+of the two anchor effects: `obs(c₂,p₂) ≈ obs(c₁,p₂) + obs(c₂,p₁) − obs(c₁,p₁)`,
+with error at most `4·eps` (the four interaction terms). At `eps = 0` this is exact.
+This is the formal basis for training with anchor quadruplets instead of pairs: the
+composition identity is what a predictor with access to both anchors can learn, and
+its error is governed by the same interaction that limits pair training — larger
+by a constant factor, not by specimen variance. -/
+theorem rectangle_composition_close (N : C → ι → ℝ) (S : P → ι → ℝ) (I : C → P → ι → ℝ)
+    {eps : ℝ} (hI : BoundedInteraction I eps) (c₁ c₂ : C) (p₁ p₂ : P) (i : ι) :
+    |fundObs N S I c₂ p₂ i
+      - (fundObs N S I c₁ p₂ i + fundObs N S I c₂ p₁ i - fundObs N S I c₁ p₁ i)|
+      ≤ 4 * eps := by
+  have h22 := hI c₂ p₂ i
+  have h12 := hI c₁ p₂ i
+  have h21 := hI c₂ p₁ i
+  have h11 := hI c₁ p₁ i
+  have heq : fundObs N S I c₂ p₂ i
+        - (fundObs N S I c₁ p₂ i + fundObs N S I c₂ p₁ i - fundObs N S I c₁ p₁ i)
+      = I c₂ p₂ i - I c₁ p₂ i - I c₂ p₁ i + I c₁ p₁ i := by
+    unfold fundObs
+    ring
+  rw [heq]
+  have step1 : |I c₂ p₂ i - I c₁ p₂ i - I c₂ p₁ i + I c₁ p₁ i|
+      ≤ |I c₂ p₂ i - I c₁ p₂ i - I c₂ p₁ i| + |I c₁ p₁ i| := abs_add_le _ _
+  have step2 : |I c₂ p₂ i - I c₁ p₂ i - I c₂ p₁ i|
+      ≤ |I c₂ p₂ i - I c₁ p₂ i| + |I c₂ p₁ i| := abs_sub _ _
+  have step3 : |I c₂ p₂ i - I c₁ p₂ i| ≤ |I c₂ p₂ i| + |I c₁ p₂ i| := abs_sub _ _
+  linarith
+
+/-- **Cross-specimen pairs have an irreducible specimen-variance floor.** Any
+prediction `ŷ` that does not depend on the target specimen (the situation of a
+pair whose specimen changes and whose inputs contain no scan of the target
+specimen) pays at least the specimen variance `∑ (S p − mean S)²`, with equality
+iff `ŷ = N c + mean S`. Training on such pairs therefore cannot teach specimen
+structure — the specimen component of the target is exactly the part the inputs
+cannot see — which is the quantitative form of `pair_attribution_impossible`:
+changing both factors in a pair destroys the teaching signal unless an anchor
+scan of the target specimen (rectangle design above) supplies it. -/
+theorem cross_specimen_floor (N : C → ι → ℝ) (S : P → ι → ℝ) (c : C) (i : ι) (ŷ : ℝ) :
+    (∑ p, (S p i - meanS (fun p => S p i)) ^ 2)
+      ≤ ∑ p, (ŷ - (N c i + S p i)) ^ 2 := by
+  have h := inner_decomp (fun p => S p i) (ŷ - N c i)
+  have heq : (∑ p, (ŷ - (N c i + S p i)) ^ 2)
+      = ∑ p, ((ŷ - N c i) - S p i) ^ 2 := by
+    apply Finset.sum_congr rfl
+    intro p _
+    ring_nf
+  rw [heq, h]
+  have hnn : (0 : ℝ) ≤ (Fintype.card P : ℝ) * ((ŷ - N c i) - meanS (fun p => S p i)) ^ 2 :=
+    mul_nonneg (by positivity) (sq_nonneg _)
+  linarith
+
 /-- **Factorial mean decomposition.** Averaging the observation over all conditions
 isolates the specimen component plus the mean condition response plus the mean
 interaction. With `eps` small this is the identification formula of the factorial
@@ -452,6 +505,57 @@ theorem deltaLocal_dependsOnly_univ {κ : Type*} [DecidableEq κ] [Fintype κ] (
   have hsum : (∑ j ∈ Finset.univ \ {i}, x j) = (∑ j ∈ Finset.univ \ {i}, y j) :=
     Finset.sum_congr rfl hs
   rw [hi, hsum]
+
+/-- Background-relative residual feature: probe minus a same-scan background
+reference waveform. -/
+noncomputable def bgResidual {κ : Type*} (x ref : κ → ℝ) (i : κ) : ℝ :=
+  x i - ref i
+
+/-- **Background-relative features are invariant to common additive condition
+shift.** If a condition change adds the same waveform `b` to probe and reference
+(the additive part of a condition change), the residual is unchanged. This is the
+common-reference-frame property the tokenizer needs across conditions: features
+computed against a same-scan reference remove the additive condition component by
+construction, instead of asking the encoder to learn it away. -/
+theorem bgResidual_additive_invariant {κ : Type*} (x ref b : κ → ℝ) (i : κ) :
+    bgResidual (fun j => x j + b j) (fun j => ref j + b j) i = bgResidual x ref i := by
+  unfold bgResidual
+  ring
+
+/-- Ratio feature against a same-scan reference, per coordinate. -/
+noncomputable def ratioFeat {κ : Type*} (x ref : κ → ℝ) (i : κ) : ℝ :=
+  x i / ref i
+
+/-- **Ratio features are invariant to common per-coordinate scaling.** If probe and
+reference are both scaled by the same per-coordinate gain (a sensor/waveform
+frequency-response change acts this way on spectra), the ratio is unchanged. This
+is the multiplicative counterpart of the residual law above, and the formal reason
+background-relative (RTF-style) features travel across conditions better than
+absolute ones. -/
+theorem ratioFeat_scale_invariant {κ : Type*} (x ref a : κ → ℝ)
+    (ha : ∀ i, a i ≠ 0) (i : κ) :
+    ratioFeat (fun j => a j * x j) (fun j => a j * ref j) i = ratioFeat x ref i := by
+  unfold ratioFeat
+  exact mul_div_mul_left _ _ (ha i)
+
+/-- **Relative anchors are invariant to a common scan affine transform.** Anchoring
+a probe's mean against a same-scan reference (difference of means over reference
+std) is unchanged when probe and reference undergo the same positive affine
+transform — the common-reference version of `zscore_affine`. Absolute anchors
+(raw mean/std) are not: they encode the scan's gain, which is condition, not
+specimen. This is the design rule for fixing the summary-anchor gap identified by
+`summary_anchors_do_not_determine`: keep exact level/scale information, but only
+relative to a same-scan reference. -/
+theorem relative_anchor_affine_invariant {ι : Type*} [Fintype ι] [Nonempty ι]
+    (x ref : ι → ℝ) {a : ℝ} (ha : 0 < a) (b : ℝ) :
+    (popMean (fun j => a * x j + b) - popMean (fun j => a * ref j + b))
+        / popStd (fun j => a * ref j + b)
+      = (popMean x - popMean ref) / popStd ref := by
+  rw [popMean_affine, popMean_affine, popStd_affine ref ha.le b]
+  have heq : a * popMean x + b - (a * popMean ref + b) = a * (popMean x - popMean ref) := by
+    ring
+  rw [heq]
+  exact mul_div_mul_left _ _ (ne_of_gt ha)
 
 /-- The corner reference set of the 5×5 star (row-major probe indices
 `(0,0), (0,4), (4,0), (4,4)`), matching the implementation's corner patches. -/

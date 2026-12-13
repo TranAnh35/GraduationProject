@@ -121,6 +121,11 @@ ENFORCED_THEOREMS = (
     "summary_anchors_do_not_determine",
     "conditioned_zero_not_decodable",
     "wdOnly_iterate",
+    "rectangle_composition_close",
+    "cross_specimen_floor",
+    "bgResidual_additive_invariant",
+    "ratioFeat_scale_invariant",
+    "relative_anchor_affine_invariant",
 )
 
 
@@ -296,6 +301,45 @@ class TestSummaryAnchorsUndetermined(unittest.TestCase):
         self.assertNotAlmostEqual(float(x.mean()), float(y.mean()), places=6)
         # exact anchors separate them
         self.assertFalse(np.allclose([x.mean(), x.std()], [y.mean(), y.std()]))
+
+
+class TestCommonReferenceInvariance(unittest.TestCase):
+    """`bgResidual_additive_invariant`, `ratioFeat_scale_invariant`,
+    `relative_anchor_affine_invariant`: features computed against a same-scan
+    background reference are unchanged by common additive shift / per-coordinate
+    gain / common affine transform of probe and reference."""
+
+    def setUp(self):
+        rng = np.random.RandomState(5)
+        self.x = rng.randn(128) + 2.0
+        self.ref = rng.randn(128) + 1.0
+        self.b = rng.randn(128)
+
+    def test_bg_residual_additive_invariance(self):
+        lhs = (self.x + self.b) - (self.ref + self.b)
+        rhs = self.x - self.ref
+        np.testing.assert_allclose(lhs, rhs, atol=1e-12)
+
+    def test_ratio_feat_scale_invariance(self):
+        a = np.abs(np.random.RandomState(6).randn(128)) + 0.5
+        np.testing.assert_allclose(
+            (a * self.x) / (a * self.ref), self.x / self.ref, atol=1e-12)
+
+    def test_relative_anchor_affine_invariance(self):
+        def rel_mean(x, ref):
+            return (x.mean() - ref.mean()) / ref.std()
+        x2 = 2.5 * self.x + 1.3
+        r2 = 2.5 * self.ref + 1.3
+        self.assertAlmostEqual(rel_mean(x2, r2), rel_mean(self.x, self.ref), places=12)
+
+    def test_rectangle_composition_exact_under_additivity(self):
+        # `rectangle_composition_close` at eps = 0 on a synthetic additive instance
+        rng = np.random.RandomState(9)
+        N = rng.randn(2, 4)
+        S = rng.randn(3, 4)
+        obs = lambda c, p: N[c] + S[p]
+        pred = obs(0, 1) + obs(1, 0) - obs(0, 0)
+        np.testing.assert_allclose(pred, obs(1, 1), atol=1e-12)
 
 
 class TestTokenizerLocalityContract(unittest.TestCase):

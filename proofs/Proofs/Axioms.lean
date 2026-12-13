@@ -38,6 +38,11 @@ import Proofs
 #print axioms PECT.summary_anchors_do_not_determine
 #print axioms PECT.conditioned_zero_not_decodable
 #print axioms PECT.wdOnly_iterate
+#print axioms PECT.rectangle_composition_close
+#print axioms PECT.cross_specimen_floor
+#print axioms PECT.bgResidual_additive_invariant
+#print axioms PECT.ratioFeat_scale_invariant
+#print axioms PECT.relative_anchor_affine_invariant
 #print axioms PECT.samplesPerScan_eq
 #print axioms PECT.exists_pixel_outside_defect
 #print axioms PECT.no_condition_only_gt
