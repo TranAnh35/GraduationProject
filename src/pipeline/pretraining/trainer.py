@@ -467,8 +467,10 @@ class CrossConditionTrainer:
                             self.optimizer.step()
 
                         optimizer_steps += 1
-                        # EMA update ONLY upon executed optimizer step
-                        self.model.update_target_encoder(momentum=ema_momentum)
+                        # EMA update ONLY upon executed optimizer step (skipped when
+                        # the shared-encoder target is used instead)
+                        if getattr(self.config, "use_ema_target", True):
+                            self.model.update_target_encoder(momentum=ema_momentum)
 
                         # Sync-free accumulation (detach keeps the graph released)
                         acc_loss += loss.detach().double()

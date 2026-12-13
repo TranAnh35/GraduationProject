@@ -356,24 +356,6 @@ def _run_main_collect(
         }
         atomic_json(root / "final_receipt.json", final)
         if heartbeat is not None:
-            heartbeat.set_stage("knowledge_rebuild", "updating_project_knowledge_graph")
-        import subprocess
-        try:
-            with activity("Build knowledge graph"):
-                rebuilt = subprocess.run(
-                    [sys.executable, "-B", "-m", "knowledge.build",
-                     "--db", str(project_root() / "knowledge" / "graph.sqlite"),
-                     "--v4-runs", str(root)],
-                    cwd=str(project_root()), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                    text=True, encoding="utf-8", errors="replace", check=False,
-                )
-            print(rebuilt.stdout, flush=True)
-            final["knowledge_rebuild"] = "COMPLETE" if rebuilt.returncode == 0 else "FAILED_RETRY_BUILD"
-        except OSError as exc:
-            print(f"Knowledge rebuild failed; campaign artifacts are preserved: {exc}", flush=True)
-            final["knowledge_rebuild"] = "FAILED_RETRY_BUILD"
-        atomic_json(root / "final_receipt.json", final)
-        if heartbeat is not None:
             heartbeat.set_stage("complete", "final_receipt_committed")
         return final
 
@@ -488,7 +470,7 @@ class _CampaignProgress(ProgressDisplay):
             stages = ("metadata_preflight", "bounded_pilot" if getattr(args, "pilot_only", False) else "real_data_smoke")
         else:
             stages = ("metadata_preflight", "production_pilot", "effective_plan_lock", "main_training",
-                      "main_diagnostics_calibration_prediction_scoring_bundles", "knowledge_rebuild")
+                      "main_diagnostics_calibration_prediction_scoring_bundles")
         super().__init__(stages=stages, **kwargs)
         self.start()
 

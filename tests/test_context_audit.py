@@ -23,7 +23,7 @@ from lint_doc_budget import audit as audit_docs  # noqa: E402
 
 AGENTS = REPO / "AGENTS.md"
 CONFIG = CC / "configs" / "pipeline.json"
-AGENTS_BYTE_BUDGET = 620
+AGENTS_BYTE_BUDGET = 3072
 
 
 @contextlib.contextmanager

@@ -111,7 +111,10 @@ class CrossConditionConfig:
     # train/val/test roles (fit / telemetry / score) applied through the frozen
     # encoder.
     split_mode: str = "cross_specimen"
-    pretrain_scope: str = "all_files"     # 'all_files' (legacy) | 'source_only' (exclude target/held-out split files)
+    pretrain_scope: str = "all_files"     # 'all_files' (legacy) | 'source_only' (train+val) | 'train_only' (train split only)
+    val_files_count: int = 4              # cross_specimen val size carved from the base pool
+    holdout_specimen: str = ""            # if set, pretraining excludes this specimen entirely (LOSO folds)
+    pair_max_dist: Optional[int] = None   # staged curriculum: keep pairs with Hamming distance <= K (None = all)
     batch_size: int = 256
     num_partitions: int = 10    # K partitions per macro-cycle
     samples_per_epoch: Optional[int] = None
@@ -130,6 +133,13 @@ class CrossConditionConfig:
     weight_decay: float = 1e-4
     ema_momentum_start: float = 0.996
     ema_momentum_end: float = 0.999
+    use_ema_target: bool = True         # False: shared encoder as target (detached per step), no EMA teacher
+    sigreg_weight: float = 0.0          # >0: add SIGReg anti-collapse term on (centered) embeddings
+    sigreg_num_slices: int = 256
+    sigreg_t_max: float = 3.0
+    sigreg_t_steps: int = 17
+    sigreg_centered: bool = True        # apply SIGReg to per-scan-centered embeddings
+    seed: int = 42
     mixed_precision: bool = True
     grad_clip_norm: float = 1.0
     resume_checkpoint: Optional[str] = None

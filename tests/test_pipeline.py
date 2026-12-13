@@ -162,7 +162,7 @@ class PipelineChecks(unittest.TestCase):
 
     def test_one_runtime_and_no_import_of_removed_orchestration(self):
         for name in ("pipeline.cli", "pipeline.runner", "pipeline.evaluation", "pipeline.deployment.bundle",
-                     "pipeline.deployment.inference", "evaluation.score", "knowledge.build"):
+                     "pipeline.deployment.inference", "evaluation.score"):
             importlib.import_module(name)
         for name in ("run_all.py", "run_campaign.py", "campaign", "pipeline/stages.py",
                      "pipeline/worker.py", "deployment/online.py", "pipeline/schema_v4.py"):

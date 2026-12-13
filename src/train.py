@@ -19,6 +19,7 @@ os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 import argparse
 import glob
 import json
+import random
 from datetime import datetime
 import numpy as np
 import torch
@@ -63,7 +64,9 @@ def parse_args():
     parser.add_argument("--decondition_encoder_with_ca", type=lambda v: v.lower() == "true", default=False, help="Gate 2 Opt2: zero-init multiplicative c_A encoder deconditioning")
     parser.add_argument("--factorized_obs_target", type=lambda v: v.lower() == "true", default=False, help="Gate 2 Opt3: pure JEPA canonical predictor + c_B observation head")
     parser.add_argument("--obs_target_weight", type=float, default=0.25, help="Gate 2 Opt3: weight of observation reconstruction loss")
-    parser.add_argument("--pretrain_scope", type=str, default="all_files", choices=["all_files", "source_only"], help="Pretraining file pool: 'all_files' (legacy) or 'source_only' (train+val only, zero test leakage)")
+    parser.add_argument("--pretrain_scope", type=str, default="all_files", choices=["all_files", "source_only", "train_only"], help="Pretraining file pool: 'all_files' (legacy), 'source_only' (train+val), or 'train_only' (train split only)")
+    parser.add_argument("--val_files_count", type=int, default=4, help="Val files carved from the base pool (cross_specimen; restart protocol uses 2)")
+    parser.add_argument("--holdout_specimen", type=str, default="", help="Exclude this specimen from pretraining entirely (leave-one-specimen-out folds)")
     parser.add_argument("--spatial_pool_mode", type=str, default="mean", choices=["mean", "radial", "center_diff_r3"], help="Spatial context aggregation mode: 'mean' (uniform 24-probe average), 'radial' (Green radial-decay), or 'center_diff_r3' (Gate 2B local contrast)")
     parser.add_argument("--radial_decay_init", type=float, default=2.5, help="Initial radial decay alpha for spatial_pool_mode='radial'")
     parser.add_argument("--warmup_epochs", type=int, default=10, help="Number of warmup epochs (defaults to K partitions = 1 full macro-cycle)")
@@ -87,6 +90,12 @@ def parse_args():
     parser.add_argument("--num_target_rays", type=int, default=3, choices=[3, 5], help="Number of contiguous rays masked (3=9 tgt/16 ctx [36%%], 5=15 tgt/10 ctx [60%%])")
     parser.add_argument("--pred_loss_type", type=str, default="l1", choices=["l1", "normalized_l1"], help="Prediction loss: 'l1' (raw) or 'normalized_l1' (probe-wise z-scored, scale-invariant)")
     parser.add_argument("--anti_hijack_ratio", type=float, default=0.0, help="Cap L_inv at (ratio * pred_loss); 0 disables. VICReg is never capped (FM22 death spiral)")
+    parser.add_argument("--pair_max_dist", type=int, default=None, help="Staged curriculum: keep only directed pairs whose conditions differ on at most K axes (cumulative stages: 1 -> 2 -> 3; None = all pairs)")
+    parser.add_argument("--use_ema_target", type=lambda v: v.lower() == "true", default=True, help="EMA target encoder (False: shared encoder as detached target)")
+    parser.add_argument("--sigreg_weight", type=float, default=0.0, help="SIGReg anti-collapse weight (0 disables)")
+    parser.add_argument("--sigreg_num_slices", type=int, default=256, help="SIGReg random projection slices")
+    parser.add_argument("--predictor_depth", type=int, default=2, help="Predictor depth (capacity sweep)")
+    parser.add_argument("--seed", type=int, default=42, help="Global seed for reproducibility")
     parser.add_argument("--resume_checkpoint", type=str, default=None, help="Path to checkpoint to resume training from")
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu", help="Compute device")
     return parser.parse_args()
@@ -151,6 +160,14 @@ def main():
         factorized_obs_target=args.factorized_obs_target,
         obs_target_weight=args.obs_target_weight,
         pretrain_scope=args.pretrain_scope,
+        val_files_count=args.val_files_count,
+        holdout_specimen=args.holdout_specimen,
+        pair_max_dist=args.pair_max_dist,
+        use_ema_target=args.use_ema_target,
+        sigreg_weight=args.sigreg_weight,
+        sigreg_num_slices=args.sigreg_num_slices,
+        predictor_depth=args.predictor_depth,
+        seed=args.seed,
         spatial_pool_mode=args.spatial_pool_mode,
         radial_decay_init=args.radial_decay_init,
         relative_target=args.relative_target,
@@ -173,6 +190,13 @@ def main():
         visualizations_dir=os.path.join(run_dir, "visualizations"),
         resume_checkpoint=args.resume_checkpoint,
     )
+
+    # Seed everything before model/dataset construction.
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
 
     # Initialize logger
     logger = CrossConditionLogger(run_dir=run_dir, run_name=run_name, config=config)
@@ -206,7 +230,8 @@ def main():
             _gt_masks[_spec] = np.load(_p)
     _all_tdms = sorted(glob.glob(os.path.join(args.data_dir, "**", "*.tdms"), recursive=True))
     _all_tdms = [f for f in _all_tdms if not f.endswith("_index.tdms") and "checkpoint" not in f]
-    _splits = get_canonical_train_val_test_splits(_all_tdms, split_mode=config.split_mode, seed=42)
+    _splits = get_canonical_train_val_test_splits(
+        _all_tdms, split_mode=config.split_mode, seed=42, val_files_count=config.val_files_count)
     for tdms_p in _splits["val"]:
         _spec = extract_file_metadata(tdms_p)["specimen"]
         if _spec not in _gt_masks:
@@ -231,8 +256,14 @@ def main():
     # selects which files provide telemetry / fit / score below.
     if config.pretrain_scope == "source_only":
         pretrain_files = sorted(set(list(_splits["train"]) + list(_splits["val"])))
+    elif config.pretrain_scope == "train_only":
+        pretrain_files = sorted(_splits["train"])
     else:
         pretrain_files = sorted(_all_tdms)
+    if config.holdout_specimen:
+        pretrain_files = [f for f in pretrain_files
+                          if extract_file_metadata(f)["specimen"] != config.holdout_specimen]
+        logger.info(f"LOSO holdout: excluded specimen '{config.holdout_specimen}' from pretraining.")
     logger.info("Data roles [split_mode=%s, pretrain_scope=%s, seed=42]:" % (config.split_mode, config.pretrain_scope))
     logger.info(f"  JEPA pretrain ({config.pretrain_scope:11s}): {len(pretrain_files):3d} files")
     logger.info(f"  Downstream fit  (train)          : {len(_splits['train']):3d} files")
@@ -270,6 +301,7 @@ def main():
         num_partitions=config.num_partitions,
         star_radii=config.star_radii,
         transform_csv=config.transform_csv,
+        pair_max_dist=args.pair_max_dist,
     )
 
     # Initialize Trainer with logger and validation reference scans

@@ -9,8 +9,7 @@
 # No torch: `src/data/__init__.py` re-exports the paired dataset lazily, so
 # `src.data.waveform_io` (numpy only) imports without the training stack.
 #
-# `AGENTS.md` is git-ignored in this checkout, so the tests that assert it exists and
-# the doc-link lint (whose only target it is) stay local by design.
+# `AGENTS.md` is tracked; the doc-link lint target is part of the repo.
 #
 # Reading the result from a terminal (needs an authenticated gh):
 #   gh run list -L 3
@@ -22,6 +21,29 @@ on:
   pull_request:
 
 jobs:
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan (Lean toolchain manager)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Cache Mathlib oleans
+        uses: actions/cache@v4
+        with:
+          path: proofs/.lake
+          key: lean-${{ runner.os }}-${{ hashFiles('proofs/lake-manifest.json', 'proofs/lean-toolchain') }}
+      - name: Build proofs and audit axioms
+        working-directory: proofs
+        run: |
+          lake exe cache get
+          lake build
+          lake env lean Proofs/Axioms.lean > /tmp/axioms.txt 2>&1
+          ! grep -q sorryAx /tmp/axioms.txt
+          test "$(grep -Ec 'depends on axioms|does not depend on any axioms' /tmp/axioms.txt)" -ge 205
+
   fast:
     runs-on: ubuntu-latest
     steps:
@@ -35,7 +57,7 @@ jobs:
         run: |
           python audit/lint_doc_budget.py
           python audit/lint_import_boundaries.py --root .
-          python -m ruff check --no-cache src tests audit knowledge
+          python -m ruff check --no-cache src tests audit
       - name: Fast tests (no data, no GPU)
         run: |
           python -m unittest discover -s tests -p 'test_import_boundaries.py'

@@ -311,6 +311,33 @@ class CrossConditionJEPA(nn.Module):
         """EMA update of the target encoder."""
         self.target_encoder.update_ema(self.context_encoder, momentum=momentum)
 
+    def _encode_target(self, tokens, pos, cond_scale=None):
+        """Target-branch encoding: EMA teacher, or the shared context encoder
+        (detached by the caller's no_grad) when use_ema_target is False."""
+        if getattr(self.config, "use_ema_target", True):
+            return self.target_encoder(tokens, pos, cond_scale=cond_scale)
+        return self.context_encoder(tokens, pos, cond_scale=cond_scale)
+
+    def _sigreg_loss(self, z: torch.Tensor) -> torch.Tensor:
+        """Sketched isotropic-Gaussian regularizer on rows of z [N, D]:
+        mean over random unit directions and a t-grid of
+        |empirical CF(t) - exp(-t^2/2)|^2."""
+        num_slices = int(getattr(self.config, "sigreg_num_slices", 256))
+        t_max = float(getattr(self.config, "sigreg_t_max", 3.0))
+        t_steps = int(getattr(self.config, "sigreg_t_steps", 17))
+        w = torch.randn(num_slices, z.shape[-1], device=z.device, dtype=z.dtype)
+        w = F.normalize(w, dim=-1)
+        proj = z @ w.t()
+        ts = torch.linspace(0.0, t_max, t_steps, device=z.device, dtype=z.dtype)
+        target = torch.exp(-0.5 * ts * ts)
+        loss = proj.new_zeros(())
+        for j in range(t_steps):
+            phase = proj * ts[j]
+            cf_re = torch.cos(phase).mean(dim=0)
+            cf_im = torch.sin(phase).mean(dim=0)
+            loss = loss + ((cf_re - target[j]) ** 2 + cf_im ** 2).mean()
+        return loss / float(t_steps)
+
     @staticmethod
     def _extract_spectral_features(ref: torch.Tensor) -> torch.Tensor:
         """Extracts Dodd-Deeds harmonic phasors and energy ratios -> [B, spectral_token_dim()]."""
@@ -498,7 +525,7 @@ class CrossConditionJEPA(nn.Module):
 
         # 5. Target encoder encodes masked core from Condition B (stop-gradient)
         with torch.no_grad():
-            H_tgt_b = self.target_encoder(tgt_tokens_b, tgt_pos_b, cond_scale=scale_b)  # [B, 9, D]
+            H_tgt_b = self._encode_target(tgt_tokens_b, tgt_pos_b, cond_scale=scale_b)  # [B, 9, D]
 
         if getattr(self.config, "relative_target", False) and c_b is not None:
             target_signal = H_tgt_b - c_b
@@ -582,7 +609,7 @@ class CrossConditionJEPA(nn.Module):
         eff_inv = inv_weight * inv_scale
         if eff_inv > 0:
             with torch.no_grad():
-                H_ctx_b = self.target_encoder(
+                H_ctx_b = self._encode_target(
                     tokens_b[batch_arange, ctx_idx],
                     pos_b[batch_arange, ctx_idx],
                     cond_scale=scale_b,
@@ -626,7 +653,15 @@ class CrossConditionJEPA(nn.Module):
             if inv_term > max_inv:
                 inv_term = inv_term * (max_inv / (inv_term + 1e-8))
         obs_term = self.obs_target_weight * obs_loss if self.factorized_obs_target else torch.tensor(0.0, device=device)
-        aux_loss = vicreg_loss + inv_term + obs_term
+        sigreg_loss = torch.tensor(0.0, device=device)
+        if float(getattr(self.config, "sigreg_weight", 0.0)) > 0:
+            if getattr(self.config, "sigreg_centered", True) and scan_id_expanded is not None:
+                z_sig = center_by_group(flat_ctx.float(), scan_id_expanded, min_group_size=2 * n_ctx)
+            else:
+                z_sig = flat_ctx.float()
+            sigreg_loss = self._sigreg_loss(z_sig)
+        sigreg_term = float(getattr(self.config, "sigreg_weight", 0.0)) * sigreg_loss
+        aux_loss = vicreg_loss + inv_term + obs_term + sigreg_term
         total_loss = pred_loss + aux_loss
 
         return {
@@ -636,6 +671,7 @@ class CrossConditionJEPA(nn.Module):
             "cov_loss": cov_loss,
             "aux_loss": aux_loss,
             "inv_loss": inv_loss,
+            "sigreg_loss": sigreg_loss,
             "obs_loss": obs_loss,
             "inv_keep_frac": torch.tensor(keep_frac, device=device),
             "H_ctx_a": H_ctx_a,

@@ -24,7 +24,7 @@ _STAGES = {
     "production_pilot": "Pilot", "bounded_pilot": "Pilot", "real_data_smoke": "Smoke",
     "effective_plan_lock": "Finalize plan", "main_training": "Train models",
     "main_diagnostics_calibration_prediction_scoring_bundles": "Evaluate and collect results",
-    "knowledge_rebuild": "Update knowledge graph", "complete": "Complete",
+    "complete": "Complete",
 }
 _NAMES = {
     "direct": "Direct", "jepa_full": "Downstream",

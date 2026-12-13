@@ -10,14 +10,11 @@ Replaces prose-only rules from AGENTS.md / GEMINI.md with deterministic assertio
 3. FM38 fast synthetic guard: PairedPECTDataset stratified subsampling must cover
    multiple pairs when samples_per_epoch < coords_per_pair (never lock onto pair 0)
    and stay deterministic per (seed, epoch).
-4. Knowledge graph seed integrity: knowledge/seed_causal.json is valid JSON with
-   unique failure-mode IDs (including FM38), invariants, and well-formed edges.
-5. Backward-compatibility defaults: CrossConditionConfig default flags stay OFF
+4. Backward-compatibility defaults: CrossConditionConfig default flags stay OFF
    so legacy exp70/exp71 checkpoints load with strict=True.
 """
 
 import inspect
-import json
 import os
 import sys
 import unittest
@@ -45,10 +42,6 @@ FORBIDDEN_SSL_PARAM_TOKENS = (
     "gt_mask",
     "target_y",
     "class_id",
-)
-
-SEED_CAUSAL_PATH = os.path.join(
-    REPO_ROOT, "knowledge", "seed_causal.json"
 )
 
 
@@ -155,31 +148,6 @@ class TestFM38FastSyntheticSubsampling(unittest.TestCase):
 
         self.assertTrue(np.array_equal(ep1_a, ep1_b), "Same (seed, epoch) must produce identical indices")
         self.assertFalse(np.array_equal(ep1_a, ep2), "Distinct epochs must rotate sampled coordinates")
-
-
-class TestKnowledgeGraphSeedIntegrity(unittest.TestCase):
-    """AGENTS.md / GEMINI.md: causal graph seed stays valid and consistent."""
-
-    def test_seed_causal_json_structure_and_unique_ids(self):
-        self.assertTrue(os.path.isfile(SEED_CAUSAL_PATH), f"Missing {SEED_CAUSAL_PATH}")
-        with open(SEED_CAUSAL_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-
-        for key in ("hypotheses", "failures", "invariants", "edges"):
-            self.assertIn(key, data, f"Missing top-level key '{key}' in seed_causal.json")
-            self.assertGreater(len(data[key]), 0, f"Empty '{key}' in seed_causal.json")
-
-        fm_ids = [item["id"] for item in data["failures"]]
-        self.assertEqual(len(fm_ids), len(set(fm_ids)), "Duplicate FM IDs in seed_causal.json")
-        self.assertIn("FM38", fm_ids, "FM38 missing from seed_causal.json")
-
-        inv_ids = [item["id"] for item in data["invariants"]]
-        self.assertEqual(len(inv_ids), len(set(inv_ids)), "Duplicate invariant IDs in seed_causal.json")
-
-        for edge in data["edges"]:
-            self.assertTrue(edge.get("src"), f"Edge missing src: {edge}")
-            self.assertTrue(edge.get("dst"), f"Edge missing dst: {edge}")
-            self.assertTrue(edge.get("rel"), f"Edge missing rel: {edge}")
 
 
 class TestBackwardCompatibleConfigDefaults(unittest.TestCase):

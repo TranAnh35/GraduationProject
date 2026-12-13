@@ -56,6 +56,7 @@ class PairedPECTDataset(Dataset):
         seed: int = 42,
         canonical_cache: Optional[Dict[str, str]] = None,
         self_pairs: bool = False,
+        pair_max_dist: Optional[int] = None,
         progress_callback: Optional[Callable[[int, int, str], None]] = None,
     ):
         super().__init__()
@@ -161,6 +162,11 @@ class PairedPECTDataset(Dataset):
                     continue
                 for j in range(n):
                     if i != j:
+                        if pair_max_dist is not None:
+                            ma, mb = scan_list[i]["meta"], scan_list[j]["meta"]
+                            dist = sum(1 for k in ("sensor", "waveform", "liftoff") if ma[k] != mb[k])
+                            if dist == 0 or dist > pair_max_dist:
+                                continue
                         self.directed_pairs.append((scan_list[i], scan_list[j]))
 
         num_pairs = len(self.directed_pairs)
