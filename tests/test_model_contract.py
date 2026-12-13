@@ -450,6 +450,21 @@ class TestTokenizerCanonical(unittest.TestCase):
                         "polarity flip changed the token (patch_polarity_align broken)")
         self.assertTrue(torch.allclose(pos_pos, pos_neg, atol=1e-6))
 
+    def test_linear_rel_width_and_common_shift_invariance(self):
+        """`linear_rel` has width C+6 (three relative anchors) and is invariant to a common additive
+        shift of patch and reference (`relative_anchor_affine_invariant` at a=1;
+        `bgResidual_additive_invariant` for the residual shape)."""
+        cfg = CrossConditionConfig(tokenizer_arch="linear_rel")
+        model = CrossConditionJEPA(cfg).eval()
+        self.assertEqual(model.tokenizer.time_proj.in_features, self.C + 6)
+        ref = torch.randn(self.B, 5, 5, self.C)
+        shift = 1.7
+        with torch.no_grad():
+            tok1, _ = model.tokenizer(self.x, ref_patch=ref)
+            tok2, _ = model.tokenizer(self.x + shift, ref_patch=ref + shift)
+        self.assertTrue(torch.allclose(tok1, tok2, atol=1e-4),
+                        "common shift changed linear_rel tokens (relative anchors broken)")
+
     def test_tokenizer_is_deterministic(self):
         model = CrossConditionJEPA(CrossConditionConfig()).eval()
         with torch.no_grad():

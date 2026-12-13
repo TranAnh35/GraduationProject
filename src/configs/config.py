@@ -23,7 +23,7 @@ from typing import Optional, Tuple
 # silently trains the legacy model and still reports numbers. Keep in sync with
 # train.py's argparse `choices` and with the branches that consume the value.
 TOKENIZER_ARCHITECTURES = frozenset(
-    {"linear", "multiscale_conv", "wiener_rtf", "wiener_rtf_hybrid"}
+    {"linear", "linear_rel", "multiscale_conv", "wiener_rtf", "wiener_rtf_hybrid"}
 )
 SPATIAL_POOL_MODES = frozenset({"mean", "radial", "center_diff_r3"})
 

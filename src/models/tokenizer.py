@@ -118,7 +118,7 @@ class DualDomainTokenizer(nn.Module):
             self.freq_sub_norm = nn.LayerNorm(self.freq_dim)
             self.time_proj = nn.Linear(self.temporal_samples, self.rtf_time_dim)
             self.freq_proj = nn.Linear(self.num_harmonics * 5 + 2, self.freq_dim)
-        elif self.tokenizer_arch == "linear":
+        elif self.tokenizer_arch in ("linear", "linear_rel"):
             self.conv_k3 = None
             self.conv_k7 = None
             self.conv_k15 = None
@@ -126,8 +126,10 @@ class DualDomainTokenizer(nn.Module):
             self.stem_pw = None
 
             # 1. Time branch: x_norm [C] + t_peak + V_pp + energy + Delta E_local
-            #    + |Delta E_local| (+ Delta E_global)
-            time_input_dim = self.temporal_samples + 5 + int(self.global_bg_energy_anchor)
+            #    + |Delta E_local| (+ Delta E_global); linear_rel replaces the two
+            #    absolute anchors by three relative ones (C+6).
+            _anchor_n = 6 if self.tokenizer_arch == "linear_rel" else 5
+            time_input_dim = self.temporal_samples + _anchor_n + int(self.global_bg_energy_anchor)
 
             # 2. Spectral branch: phase [K] + log-mag [K] + phase_gated [K] + centroid + spread
             freq_input_dim = self.num_harmonics * 3 + 2
@@ -364,6 +366,24 @@ class DualDomainTokenizer(nn.Module):
         rel_energy = torch.log1p(e_probe) - torch.log1p(e_context)  # [B, 25, 1]
 
         time_feats = [x_norm, t_peak, v_pp, energy_t, rel_energy, torch.abs(rel_energy)]
+        if self.tokenizer_arch == "linear_rel":
+            # Common-reference anchors: level/scale of each probe relative to the
+            # same-scan background reference waveform (median of the reference
+            # patch, falling back to the patch median). Invariant to a common
+            # additive shift of probe+reference by construction; the absolute
+            # v_pp/energy anchors are replaced, keeping the feature count.
+            if ref_patch is not None:
+                bg_wave = torch.median(ref_patch.reshape(B, -1, C).float(), dim=1, keepdim=True).values
+            else:
+                bg_wave = torch.median(x_flat.float(), dim=1, keepdim=True).values
+            bg_mean = bg_wave.mean(dim=-1, keepdim=True)
+            bg_std = bg_wave.std(dim=-1, keepdim=True, correction=0) + 1e-6
+            bg_ptp = (bg_wave.amax(dim=-1, keepdim=True) - bg_wave.amin(dim=-1, keepdim=True)).clamp_min(1e-6)
+            rel_mean = (mean_t - bg_mean) / bg_std
+            rel_logstd = torch.log(std_t / bg_std)
+            rel_logptp = torch.log(torch.clamp(v_max - v_min, min=0.0) / bg_ptp + 1e-6)
+            time_feats = [x_norm, t_peak, rel_mean, rel_logstd, rel_logptp,
+                          rel_energy, torch.abs(rel_energy)]
         if self.tokenizer_arch == "multiscale_conv" and self.conv_k3 is not None:
             x_1d = x_norm.reshape(B * self.num_tokens, 1, C)
             b3 = self.conv_k3(x_1d)

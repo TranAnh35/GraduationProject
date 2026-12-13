@@ -127,6 +127,9 @@ ENFORCED_THEOREMS = (
     "ratioFeat_scale_invariant",
     "relative_anchor_affine_invariant",
     "anchor_pair_asymmetry",
+    "rectangle_residual_eq",
+    "rectLoss_eq_zero_iff_additive",
+    "rectangle_zero_predicts_unseen_combo",
 )
 
 

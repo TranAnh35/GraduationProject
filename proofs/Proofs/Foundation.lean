@@ -282,6 +282,100 @@ theorem anchor_pair_asymmetry (N : C → ι → ℝ) (S : P → ι → ℝ) (I :
   ⟨pair_diff_condition_close N S I hI p₁ c₁ c₂ i,
    obs_specimen_diff_close N S I hI c₁ p₂ p₁ i⟩
 
+/-- **Rectangle residual is the interaction combination.** The third difference of
+the observation over a factorial rectangle is exactly the alternating sum of the
+four interaction terms — every main effect cancels. The rectangle residual is
+therefore a *measurement of interaction in latent space*: driving it to zero is
+exactly demanding a latent whose condition and specimen effects compose additively. -/
+theorem rectangle_residual_eq (N : C → ι → ℝ) (S : P → ι → ℝ) (I : C → P → ι → ℝ)
+    (c₁ c₂ : C) (p₁ p₂ : P) (i : ι) :
+    fundObs N S I c₂ p₂ i - fundObs N S I c₁ p₂ i
+        - fundObs N S I c₂ p₁ i + fundObs N S I c₁ p₁ i
+      = I c₂ p₂ i - I c₁ p₂ i - I c₂ p₁ i + I c₁ p₁ i := by
+  unfold fundObs
+  ring
+
+/-- **Rectangle loss on a latent.** `z : C → P → ℝ` is a (scalar reduction of the)
+encoder latent per (condition, specimen); the rectangle loss sums the squared
+third differences over all rectangles, normalised per rectangle. The combined
+training objective proposed for alternating-anchor training is
+`riskBlind`/`jepaRisk` on specimen-anchored pairs (prediction) plus a positive
+multiple of this term (composition) plus the anti-collapse term of the training
+stack. The two terms teach different things: prediction forces the latent to
+retain the specimen component; rectangle loss forces condition and specimen
+effects to compose additively in the latent, which is exactly the structure that
+makes unseen (condition, specimen) combinations predictable from their marginals. -/
+noncomputable def rectLoss (z : C → P → ℝ) : ℝ :=
+  ∑ c₁, ∑ c₂, ∑ p₁, ∑ p₂,
+    (z c₂ p₂ - z c₁ p₂ - z c₂ p₁ + z c₁ p₁) ^ 2
+
+/-- **Zero rectangle loss ⟺ additive latent.** The rectangle loss vanishes iff the
+latent decomposes as a condition part plus a specimen part (reference-corner
+construction). So minimising it is not a heuristic regulariser: its zero set is
+exactly the set of latents with additive factorial structure. Two caveats are
+part of the statement: the constant latent is in the zero set (hence the
+anti-collapse/prediction terms are logically required companions), and with
+interaction present in the data the achievable minimum is the interaction energy,
+not zero. -/
+theorem rectLoss_eq_zero_iff_additive (z : C → P → ℝ) :
+    rectLoss z = 0 ↔ ∃ A : C → ℝ, ∃ B : P → ℝ, ∀ c p, z c p = A c + B p := by
+  constructor
+  · intro h
+    have hterm : ∀ c₁ c₂ p₁ p₂,
+        z c₂ p₂ - z c₁ p₂ - z c₂ p₁ + z c₁ p₁ = 0 := by
+      intro c₁ c₂ p₁ p₂
+      unfold rectLoss at h
+      have hnn : ∀ c₁ ∈ Finset.univ, 0 ≤ ∑ c₂, ∑ p₁, ∑ p₂,
+          (z c₂ p₂ - z c₁ p₂ - z c₂ p₁ + z c₁ p₁) ^ 2 := by
+        intro c₁ _
+        exact Finset.sum_nonneg (fun c₂ _ => Finset.sum_nonneg (fun p₁ _ =>
+          Finset.sum_nonneg (fun p₂ _ => sq_nonneg _)))
+      have h1 := (Finset.sum_eq_zero_iff_of_nonneg hnn).mp h c₁ (Finset.mem_univ c₁)
+      have hnn2 : ∀ c₂ ∈ Finset.univ, 0 ≤ ∑ p₁, ∑ p₂,
+          (z c₂ p₂ - z c₁ p₂ - z c₂ p₁ + z c₁ p₁) ^ 2 :=
+        fun c₂ _ => Finset.sum_nonneg (fun p₁ _ =>
+          Finset.sum_nonneg (fun p₂ _ => sq_nonneg _))
+      have h2 := (Finset.sum_eq_zero_iff_of_nonneg hnn2).mp h1 c₂ (Finset.mem_univ c₂)
+      have hnn3 : ∀ p₁ ∈ Finset.univ, 0 ≤ ∑ p₂,
+          (z c₂ p₂ - z c₁ p₂ - z c₂ p₁ + z c₁ p₁) ^ 2 :=
+        fun p₁ _ => Finset.sum_nonneg (fun p₂ _ => sq_nonneg _)
+      have h3 := (Finset.sum_eq_zero_iff_of_nonneg hnn3).mp h2 p₁ (Finset.mem_univ p₁)
+      have h4 := (Finset.sum_eq_zero_iff_of_nonneg
+        (fun p₂ _ => sq_nonneg (z c₂ p₂ - z c₁ p₂ - z c₂ p₁ + z c₁ p₁))).mp h3 p₂
+        (Finset.mem_univ p₂)
+      exact sq_eq_zero_iff.mp h4
+    -- reference corner (c₀, p₀) from nonemptiness
+    obtain ⟨c₀⟩ := ‹Nonempty C›
+    obtain ⟨p₀⟩ := ‹Nonempty P›
+    refine ⟨fun c => z c p₀, fun p => z c₀ p - z c₀ p₀, fun c p => ?_⟩
+    have hcp := hterm c₀ c p₀ p
+    linarith
+  · rintro ⟨A, B, hz⟩
+    unfold rectLoss
+    apply Finset.sum_eq_zero
+    intro c₁ _
+    apply Finset.sum_eq_zero
+    intro c₂ _
+    apply Finset.sum_eq_zero
+    intro p₁ _
+    apply Finset.sum_eq_zero
+    intro p₂ _
+    rw [hz c₂ p₂, hz c₁ p₂, hz c₂ p₁, hz c₁ p₁]
+    have : (A c₂ + B p₂) - (A c₁ + B p₂) - (A c₂ + B p₁) + (A c₁ + B p₁) = 0 := by ring
+    rw [this]
+    norm_num
+
+/-- **Compositional prediction of unseen combinations.** If the rectangle loss is
+zero, any unseen (condition, specimen) combination's latent is exactly the
+rectangle completion from its marginals — zero-shot combination prediction is a
+theorem of the zero set, not a hope. With interaction present the completion
+error is the rectangle residual (`rectangle_residual_eq`). -/
+theorem rectangle_zero_predicts_unseen_combo (z : C → P → ℝ)
+    (h : ∀ c₁ c₂ p₁ p₂, z c₂ p₂ - z c₁ p₂ - z c₂ p₁ + z c₁ p₁ = 0)
+    (c₁ c₂ : C) (p₁ p₂ : P) :
+    z c₂ p₂ = z c₁ p₂ + z c₂ p₁ - z c₁ p₁ := by
+  linarith [h c₁ c₂ p₁ p₂]
+
 /-- **Factorial mean decomposition.** Averaging the observation over all conditions
 isolates the specimen component plus the mean condition response plus the mean
 interaction. With `eps` small this is the identification formula of the factorial
