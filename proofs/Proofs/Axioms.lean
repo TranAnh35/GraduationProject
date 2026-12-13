@@ -43,6 +43,7 @@ import Proofs
 #print axioms PECT.bgResidual_additive_invariant
 #print axioms PECT.ratioFeat_scale_invariant
 #print axioms PECT.relative_anchor_affine_invariant
+#print axioms PECT.anchor_pair_asymmetry
 #print axioms PECT.samplesPerScan_eq
 #print axioms PECT.exists_pixel_outside_defect
 #print axioms PECT.no_condition_only_gt

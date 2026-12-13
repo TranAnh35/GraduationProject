@@ -123,14 +123,16 @@ def probe_features(x, bg):
 
 def tokenizer_probe():
     files = sorted(f for f in (REPO / "data").rglob("*.tdms")
-                   if ("Hall_Air_Core" in f.parts or "Hall_Pot_Core" in f.parts) and "_z1_" in f.name)
+                   if ("Hall_Air_Core" in f.parts and ("_z1_" in f.name or "_z3_" in f.name))
+                   or ("Hall_Pot_Core" in f.parts and "_z1_" in f.name))
     rng = np.random.RandomState(0)
-    data = {}  # (sensor, specimen, waveform) -> (feats, y)
+    data = {}  # (sensor, specimen, waveform, liftoff) -> (feats, y)
     for f in files:
         parts = f.parts
         sensor = next(s for s in SENSORS if s in parts)
         specimen = next(s for s in SPECIMENS if s in parts)
         waveform = next(w for w in WAVEFORMS if w in parts)
+        liftoff = "z3" if "_z3_" in f.name else "z1"
         cs = load_canonical_cscan_from_tdms(str(f))
         mask = np.load(MASKS[specimen])
         ref_patch = corner_median_ref_patch(cs)  # [5,5,128]
@@ -141,8 +143,8 @@ def tokenizer_probe():
         b_sel = b_idx[rng.choice(len(b_idx), size=min(800, len(b_idx)), replace=False)]
         sel = np.vstack([d_sel, b_sel])
         y = np.array([1] * len(d_sel) + [0] * len(b_sel))
-        data[(sensor, specimen, waveform)] = (probe_features(cs[sel[:, 0], sel[:, 1]], bg), y)
-        print(f"{sensor} {specimen} {waveform}: {len(y)}", flush=True)
+        data[(sensor, specimen, waveform, liftoff)] = (probe_features(cs[sel[:, 0], sel[:, 1]], bg), y)
+        print(f"{sensor} {specimen} {waveform} {liftoff}: {len(y)}", flush=True)
 
     def run(feat, train_keys, test_keys):
         Xtr = np.vstack([data[k][0][feat] for k in train_keys])
@@ -153,15 +155,17 @@ def tokenizer_probe():
         clf.fit(Xtr, ytr)
         return float(roc_auc_score(yte, clf.predict_proba(Xte)[:, 1]))
 
-    air = [k for k in data if k[0] == "Hall_Air_Core"]
-    pot = [k for k in data if k[0] == "Hall_Pot_Core"]
+    air_z1 = [k for k in data if k[0] == "Hall_Air_Core" and k[3] == "z1"]
+    air_z3 = [k for k in data if k[0] == "Hall_Air_Core" and k[3] == "z3"]
+    pot_z1 = [k for k in data if k[0] == "Hall_Pot_Core" and k[3] == "z1"]
     out = {}
     for feat in ["cur_z_summary", "bgres", "cur_rel", "bgres_rel"]:
         out[f"waveform_holdout_{feat}"] = run(
             feat,
-            [k for k in air if k[2] in ("Square", "Gauss")],
-            [k for k in air if k[2] == "Chirp"])
-        out[f"sensor_holdout_{feat}"] = run(feat, air, pot)
+            [k for k in air_z1 if k[2] in ("Square", "Gauss")],
+            [k for k in air_z1 if k[2] == "Chirp"])
+        out[f"sensor_holdout_{feat}"] = run(feat, air_z1, pot_z1)
+        out[f"liftoff_holdout_{feat}"] = run(feat, air_z1, air_z3)
     return out
 
 

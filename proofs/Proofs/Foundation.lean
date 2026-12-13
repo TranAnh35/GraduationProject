@@ -262,6 +262,26 @@ theorem cross_specimen_floor (N : C → ι → ℝ) (S : P → ι → ℝ) (c : 
     mul_nonneg (by positivity) (sq_nonneg _)
   linarith
 
+/-- **Alternating-anchor pairs identify both effects — as differences.** With a
+single anchor factor per pair, there are two pair types. Specimen-anchored pairs
+(same `p`, condition varies — the current design) identify the condition effect
+`ΔN` up to `2·eps`. Condition-anchored pairs (same `c`, specimen varies) identify
+the specimen effect `ΔS` up to `2·eps`. Both are difference identifications from
+the fundamental equation. The asymmetry that matters for training is not in
+identification but in *prediction*: a specimen-anchored pair's target specimen is
+present in the context, so its specimen component is predictable, whereas a
+condition-anchored pair's target specimen is absent from every input, so by
+`cross_specimen_floor` its specimen component is irreducible error for any
+predictor. Alternating the anchor therefore alternates which effect is
+identifiable from the pair difference; it does not make both effects predictable
+from one-sided context. -/
+theorem anchor_pair_asymmetry (N : C → ι → ℝ) (S : P → ι → ℝ) (I : C → P → ι → ℝ)
+    {eps : ℝ} (hI : BoundedInteraction I eps) (c₁ c₂ : C) (p₁ p₂ : P) (i : ι) :
+    |(fundObs N S I c₂ p₁ i - fundObs N S I c₁ p₁ i) - (N c₂ i - N c₁ i)| ≤ 2 * eps
+      ∧ |(fundObs N S I c₁ p₂ i - fundObs N S I c₁ p₁ i) - (S p₂ i - S p₁ i)| ≤ 2 * eps :=
+  ⟨pair_diff_condition_close N S I hI p₁ c₁ c₂ i,
+   obs_specimen_diff_close N S I hI c₁ p₂ p₁ i⟩
+
 /-- **Factorial mean decomposition.** Averaging the observation over all conditions
 isolates the specimen component plus the mean condition response plus the mean
 interaction. With `eps` small this is the identification formula of the factorial

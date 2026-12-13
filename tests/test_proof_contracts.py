@@ -126,6 +126,7 @@ ENFORCED_THEOREMS = (
     "bgResidual_additive_invariant",
     "ratioFeat_scale_invariant",
     "relative_anchor_affine_invariant",
+    "anchor_pair_asymmetry",
 )
 
 
