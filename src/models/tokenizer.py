@@ -208,7 +208,7 @@ class DualDomainTokenizer(nn.Module):
 
         if self.tokenizer_arch == "wiener_rtf":
             x_fp32 = x_flat.float()
-            std_t = x_fp32.std(dim=-1, keepdim=True) + 1e-6
+            std_t = x_fp32.std(dim=-1, keepdim=True, correction=0) + 1e-6
             e_probe = std_t ** 2                                  # [B, 25, 1]
             e_context = e_probe[:, 1:, :].mean(dim=1, keepdim=True) + 1e-8
             rel_energy = torch.log1p(e_probe) - torch.log1p(e_context)
@@ -339,7 +339,7 @@ class DualDomainTokenizer(nn.Module):
             return tokens, pos
 
         mean_t = x_flat.mean(dim=-1, keepdim=True)
-        std_t = x_flat.std(dim=-1, keepdim=True) + 1e-6          # [B, 25, 1]
+        std_t = x_flat.std(dim=-1, keepdim=True, correction=0) + 1e-6          # [B, 25, 1]
         x_norm = (x_flat - mean_t) / std_t
 
         # --- 1. Patch-consistent polarity alignment -------------------------

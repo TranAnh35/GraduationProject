@@ -1,0 +1,77 @@
+{
+  "n_scans": 81,
+  "anova_log_median_ptp": {
+    "sensor": 0.7497214082926843,
+    "specimen": 0.02381002199127454,
+    "waveform": 0.14776627575412216,
+    "liftoff": 0.003952154969878167,
+    "condition_internal_2way_share": 0.06086589245941716,
+    "specimen_x_condition_2way_share": 0.003915408623070554,
+    "higher_order_and_residual_share": 0.009968837909553144,
+    "specimen_x_condition_by_axis": {
+      "sensor": 0.0017158710904718057,
+      "waveform": 0.0003068742408455217,
+      "liftoff": 0.0018926632917532266
+    }
+  },
+  "curvature": {
+    "affine_resid_std_over_field_std_median": 0.9614835755506226,
+    "centre_ring_absdiff_median_logptp": 0.001793503761291504,
+    "centre_ring_absdiff_p90_logptp": 0.010118246078491232
+  },
+  "token_sufficiency": {
+    "in_sample_r2": 0.5980874372438788,
+    "lolo_r2_sensor": -17.93133358321523,
+    "lolo_r2_specimen": 0.4756355938061881,
+    "lolo_r2_waveform": -0.40432930170776804,
+    "lolo_r2_liftoff": 0.5002299075950869
+  },
+  "defect_residual": {
+    "n_scans": 9,
+    "resid_std_over_bg_ptp_median": 0.00502148037776351,
+    "resid_std_over_bg_ptp_min": 0.003222087863832712,
+    "resid_std_over_bg_ptp_max": 0.015719128772616386,
+    "defect_vs_bg_waveform_corr_median": 0.9999852103414789
+  },
+  "pipeline_norm_perturbation": {
+    "within_specimen_delta_mean_over_stdlevel": {
+      "Corrosion": 0.9538814611673236,
+      "Rivet_v1": 1.6669930891613693,
+      "Rivet_v2": 1.051533007907567
+    },
+    "within_specimen_delta_std_over_stdlevel": {
+      "Corrosion": 1.2955572638124513,
+      "Rivet_v1": 1.4373114500590842,
+      "Rivet_v2": 1.3403524023236013
+    },
+    "note": "spread (max-min) across 27 conditions within specimen, in units of the mean std level; compare with the delta_s < s hypothesis of pipelineNorm_close"
+  },
+  "defect_interaction_epsilon": {
+    "epsilon_rel_rms_per_specimen": {
+      "Corrosion": 0.5536702725442888,
+      "Rivet_v1": 0.37808417462267446,
+      "Rivet_v2": 0.2744032016496361
+    },
+    "aligned_cos_median_by_single_axis_change": {
+      "sensor": 0.9080833196640015,
+      "waveform": 0.38748447597026825,
+      "liftoff": 0.8979819715023041
+    },
+    "note": "epsilon_rel_rms = sqrt(interaction+resid share of defect-response variation); residual is confounded because each (condition, specimen) cell has exactly one scan"
+  },
+  "registration_p10": {
+    "n_files_audited": 81,
+    "n_matched": 81,
+    "match_strategies": {
+      "basename": 71,
+      "stem_prefix": 1,
+      "timestamp": 9
+    },
+    "corner5x5_defect_pixel_fraction": {
+      "Corrosion": 0.0,
+      "Rivet_v1": 0.0,
+      "Rivet_v2": 0.0
+    },
+    "note": "coverage + corner check only; per-file rotation/flip correctness is NOT verified by this"
+  }
+}

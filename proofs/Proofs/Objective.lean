@@ -148,6 +148,185 @@ theorem resid_sufficient (N : C → ℝ) (S : P → ℝ) (c : C) (p₁ p₂ : P)
   intro h
   exact hS (by linarith)
 
+/-! ## 2b. Robustness: what survives a condition x specimen interaction
+
+The exact results above assume the additive model `x = N + S` exactly.  The measured model has
+an interaction: the defect response depends on the condition, so write
+`x(c,p) = N(c) + S(p) + I(c,p)` with `I` the interaction residual.  This section redoes the
+two load-bearing conclusions with `I` present and bounded, `|I c p| ≤ ε`: the minimiser moves
+by at most `ε`, the additive minimiser's excess risk is at most `|C|·|P|·ε²`, the residual's
+condition drift is at most `4ε`, and specimen separation survives whenever the specimen gap
+exceeds `2ε`.  At `ε = 0` these collapse to section 1–2. -/
+
+/-- Mean of the interaction over specimens at a fixed condition. -/
+theorem meanS_add_interaction (S : P → ℝ) (I : C → P → ℝ) (c : C) :
+    meanS (fun p => S p + I c p) = meanS S + meanS (fun p => I c p) := by
+  unfold meanS
+  rw [Finset.sum_add_distrib, add_div]
+
+/-- The mean interaction is bounded by the sup bound on the interaction. -/
+theorem abs_meanS_interaction_le {I : C → P → ℝ} {ε : ℝ} (hε : 0 ≤ ε) (c : C)
+    (hI : ∀ p, |I c p| ≤ ε) : |meanS (fun p => I c p)| ≤ ε := by
+  have hcard : (0 : ℝ) < Fintype.card P := by
+    have : 0 < Fintype.card P := Fintype.card_pos
+    exact_mod_cast this
+  unfold meanS
+  rw [abs_div, abs_of_pos hcard]
+  have hsum : |(∑ p, I c p)| ≤ (Fintype.card P : ℝ) * ε := by
+    calc |(∑ p, I c p)| ≤ ∑ p, |I c p| := Finset.abs_sum_le_sum_abs _ _
+      _ ≤ ∑ _p : P, ε := Finset.sum_le_sum (fun p _ => hI p)
+      _ = (Fintype.card P : ℝ) * ε := by
+          rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+  have := (div_le_iff₀ hcard).mpr (by linarith [hsum] : |(∑ p, I c p)| ≤ ε * (Fintype.card P : ℝ))
+  simpa [mul_comm] using this
+
+/-- Empirical risk under the interaction model `x = N + S + I`. -/
+noncomputable def riskInt (N : C → ℝ) (S : P → ℝ) (I : C → P → ℝ) (f : C → ℝ) : ℝ :=
+  ∑ c, ∑ p, (f c - (N c + S p + I c p)) ^ 2
+
+/-- Risk decomposition with interaction: the per-condition minimiser is
+`N c + meanS S + mean_p I c p`. -/
+theorem riskInt_decomp (N : C → ℝ) (S : P → ℝ) (I : C → P → ℝ) (f : C → ℝ) :
+    riskInt N S I f
+      = (∑ c : C, ∑ p : P, ((S p + I c p) - meanS (fun q => S q + I c q)) ^ 2)
+        + (Fintype.card P : ℝ)
+          * (∑ c : C, (f c - (N c + meanS S + meanS (fun p => I c p))) ^ 2) := by
+  unfold riskInt
+  rw [Finset.mul_sum, ← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro c _
+  have hrew : ∑ p, (f c - (N c + S p + I c p)) ^ 2
+      = ∑ p, ((f c - N c) - (S p + I c p)) ^ 2 := by
+    apply Finset.sum_congr rfl
+    intro p _
+    ring_nf
+  rw [hrew, inner_decomp (fun p => S p + I c p) (f c - N c), meanS_add_interaction]
+  ring
+
+/-- **Minimiser with interaction.**  The conditional-mean structure survives: the minimiser
+absorbs the per-condition mean interaction, nothing more. -/
+theorem minimiser_with_interaction (N : C → ℝ) (S : P → ℝ) (I : C → P → ℝ) (f : C → ℝ)
+    (hmin : ∀ g : C → ℝ, riskInt N S I f ≤ riskInt N S I g) (c : C) :
+    f c = N c + meanS S + meanS (fun p => I c p) := by
+  have hbase : riskInt N S I (fun c => N c + meanS S + meanS (fun p => I c p))
+      = (∑ c : C, ∑ p : P, ((S p + I c p) - meanS (fun q => S q + I c q)) ^ 2) := by
+    rw [riskInt_decomp]
+    simp
+  have hcardP : (0 : ℝ) < Fintype.card P := by
+    have : 0 < Fintype.card P := Fintype.card_pos
+    exact_mod_cast this
+  have hle := hmin (fun c => N c + meanS S + meanS (fun p => I c p))
+  rw [hbase, riskInt_decomp] at hle
+  have hnn : 0 ≤ ∑ c, (f c - (N c + meanS S + meanS (fun p => I c p))) ^ 2 :=
+    Finset.sum_nonneg (fun c _ => sq_nonneg _)
+  have hzero : ∑ c, (f c - (N c + meanS S + meanS (fun p => I c p))) ^ 2 = 0 := by nlinarith
+  have hterm : (f c - (N c + meanS S + meanS (fun p => I c p))) ^ 2
+      ≤ ∑ c', (f c' - (N c' + meanS S + meanS (fun p => I c' p))) ^ 2 :=
+    Finset.single_le_sum (f := fun c' => (f c' - (N c' + meanS S + meanS (fun p => I c' p))) ^ 2)
+      (fun c' _ => sq_nonneg _) (Finset.mem_univ c)
+  have hsq : (f c - (N c + meanS S + meanS (fun p => I c p))) ^ 2 = 0 := by nlinarith
+  exact sub_eq_zero.mp (sq_eq_zero_iff.mp hsq)
+
+/-- **ε-closeness of the minimiser to the additive one.**  Bounded interaction moves the
+condition-only minimiser by at most the bound itself. -/
+theorem interaction_minimiser_close {I : C → P → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
+    (hI : ∀ c p, |I c p| ≤ ε) (N : C → ℝ) (S : P → ℝ) (f : C → ℝ)
+    (hmin : ∀ g : C → ℝ, riskInt N S I f ≤ riskInt N S I g) (c : C) :
+    |f c - (N c + meanS S)| ≤ ε := by
+  rw [minimiser_with_interaction N S I f hmin c]
+  have h := abs_meanS_interaction_le hε c (fun p => hI c p)
+  have heq : (N c + meanS S + meanS (fun p => I c p)) - (N c + meanS S)
+      = meanS (fun p => I c p) := by ring
+  rwa [heq]
+
+/-- **Excess risk of the additive minimiser under interaction.**  Using the no-interaction
+minimiser `N + meanS S` when the truth has interaction bounded by `ε` costs at most
+`|C|·|P|·ε²` in total squared risk. -/
+theorem additive_minimiser_excess_risk_le {I : C → P → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
+    (hI : ∀ c p, |I c p| ≤ ε) (N : C → ℝ) (S : P → ℝ) :
+    riskInt N S I (fun c => N c + meanS S)
+      ≤ riskInt N S I (fun c => N c + meanS S + meanS (fun p => I c p))
+        + (Fintype.card C : ℝ) * (Fintype.card P : ℝ) * ε ^ 2 := by
+  rw [riskInt_decomp, riskInt_decomp]
+  have hbound : ∀ c, (meanS (fun p => I c p)) ^ 2 ≤ ε ^ 2 := by
+    intro c
+    have h := abs_meanS_interaction_le hε c (fun p => hI c p)
+    calc (meanS (fun p => I c p)) ^ 2 = |meanS (fun p => I c p)| ^ 2 := by rw [sq_abs]
+      _ ≤ ε ^ 2 := pow_le_pow_left₀ (abs_nonneg _) h 2
+  have hsum : (∑ c, ((N c + meanS S) - (N c + meanS S + meanS (fun p => I c p))) ^ 2)
+      ≤ (Fintype.card C : ℝ) * ε ^ 2 := by
+    have heq : ∀ c, ((N c + meanS S) - (N c + meanS S + meanS (fun p => I c p))) ^ 2
+        = (meanS (fun p => I c p)) ^ 2 := by
+      intro c
+      ring_nf
+    rw [Finset.sum_congr rfl (fun c _ => heq c)]
+    calc (∑ c, (meanS (fun p => I c p)) ^ 2) ≤ ∑ _c : C, ε ^ 2 :=
+          Finset.sum_le_sum (fun c _ => hbound c)
+      _ = (Fintype.card C : ℝ) * ε ^ 2 := by
+          rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+  have hcardP : (0 : ℝ) ≤ Fintype.card P := by positivity
+  have hterm : (Fintype.card P : ℝ)
+        * (∑ c, ((N c + meanS S) - (N c + meanS S + meanS (fun p => I c p))) ^ 2)
+      ≤ (Fintype.card C : ℝ) * (Fintype.card P : ℝ) * ε ^ 2 := by
+    refine le_trans (mul_le_mul_of_nonneg_left hsum hcardP) (le_of_eq ?_)
+    ring
+  simp only [sub_self, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
+    Finset.sum_const_zero, mul_zero, add_zero]
+  linarith [hterm]
+
+/-- Prediction residual under the interaction model, relative to the interaction-aware
+minimiser `N + meanS S + mean_p I`. -/
+noncomputable def residInt (N : C → ℝ) (S : P → ℝ) (I : C → P → ℝ) (c : C) (p : P) : ℝ :=
+  (N c + S p + I c p) - (N c + meanS S + meanS (fun q => I c q))
+
+theorem residInt_eq (N : C → ℝ) (S : P → ℝ) (I : C → P → ℝ) (c : C) (p : P) :
+    residInt N S I c p = (S p - meanS S) + (I c p - meanS (fun q => I c q)) := by
+  unfold residInt
+  ring
+
+/-- **Robust sufficiency.**  With interaction bounded by `ε`, a specimen gap larger than
+`2ε` still separates residuals at any fixed condition.  Below that gap the interaction can
+mask or mimic the specimen effect — the exact-model sufficiency has no content there. -/
+theorem residInt_separated {I : C → P → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
+    (hI : ∀ c p, |I c p| ≤ ε) (N : C → ℝ) (S : P → ℝ) (c : C) (p₁ p₂ : P)
+    (hgap : 2 * ε < |S p₁ - S p₂|) :
+    residInt N S I c p₁ ≠ residInt N S I c p₂ := by
+  intro heq
+  have hdiff : residInt N S I c p₁ - residInt N S I c p₂
+      = (S p₁ - S p₂) + (I c p₁ - I c p₂) := by
+    rw [residInt_eq, residInt_eq]
+    ring
+  rw [heq, sub_self] at hdiff
+  have hseq : S p₁ - S p₂ = -(I c p₁ - I c p₂) := by linarith [hdiff]
+  have h1 : |S p₁ - S p₂| = |I c p₁ - I c p₂| := by
+    rw [hseq, abs_neg]
+  have h2 : |I c p₁ - I c p₂| ≤ 2 * ε := by
+    calc |I c p₁ - I c p₂| ≤ |I c p₁| + |I c p₂| := abs_sub _ _
+      _ ≤ ε + ε := add_le_add (hI c p₁) (hI c p₂)
+      _ = 2 * ε := by ring
+  linarith
+
+/-- **Robust invariance.**  The interaction-aware residual is no longer exactly
+condition-invariant, but its condition drift is at most `4ε` under a bounded interaction. -/
+theorem residInt_condition_drift_le {I : C → P → ℝ} {ε : ℝ} (hε : 0 ≤ ε)
+    (hI : ∀ c p, |I c p| ≤ ε) (N : C → ℝ) (S : P → ℝ) (c₁ c₂ : C) (p : P) :
+    |residInt N S I c₁ p - residInt N S I c₂ p| ≤ 4 * ε := by
+  have hdiff : residInt N S I c₁ p - residInt N S I c₂ p
+      = (I c₁ p - meanS (fun q => I c₁ q)) - (I c₂ p - meanS (fun q => I c₂ q)) := by
+    rw [residInt_eq, residInt_eq]
+    ring
+  rw [hdiff]
+  have hb : ∀ c, |I c p - meanS (fun q => I c q)| ≤ 2 * ε := by
+    intro c
+    calc |I c p - meanS (fun q => I c q)|
+        ≤ |I c p| + |meanS (fun q => I c q)| := abs_sub _ _
+      _ ≤ ε + ε := add_le_add (hI c p) (abs_meanS_interaction_le hε c (fun q => hI c q))
+      _ = 2 * ε := by ring
+  calc |(I c₁ p - meanS (fun q => I c₁ q)) - (I c₂ p - meanS (fun q => I c₂ q))|
+      ≤ |I c₁ p - meanS (fun q => I c₁ q)| + |I c₂ p - meanS (fun q => I c₂ q)| := abs_sub _ _
+    _ ≤ 2 * ε + 2 * ε := add_le_add (hb c₁) (hb c₂)
+    _ = 4 * ε := by ring
+
 /-! ## 3. The variance floor forces nuisance leakage
 
 VICReg (and every variance/covariance regulariser in the project) puts a floor `γ` on the
@@ -175,6 +354,20 @@ theorem variance_floor_leak_quantity {d : ℕ} (sig nu : Fin d → ℝ)
   have h1 := hS u
   have h2 := hfloor u
   linarith
+
+/-- **Robust quantitative version.**  The exact decomposition `total = sig + nu` is itself an
+idealisation: signal and nuisance components need not be orthogonal, so a cross term `cross`
+with `|cross| ≤ ε` appears.  The leak bound degrades by exactly that ε — and only by that ε:
+`nu ≥ 9991/10000 − ε`.  A large unmodelled cross term (not a small perturbation) destroys the
+99.91% figure proportionally, which is the quantitative content the exact version hides. -/
+theorem variance_floor_leak_quantity_robust {d : ℕ} (sig nu cross : Fin d → ℝ) (ε : ℝ)
+    (hS : ∀ u, sig u ≤ 9 / 10000)
+    (hfloor : ∀ u, (1 : ℝ) ≤ sig u + nu u + cross u)
+    (hcross : ∀ u, |cross u| ≤ ε) :
+    ∀ u, (9991 / 10000 : ℝ) - ε ≤ nu u := by
+  intro u
+  have hc := abs_le.mp (hcross u)
+  linarith [hS u, hfloor u, hc.2]
 
 /-! ## 4. Masking policy: a mask that avoids the defect carries no gradient -/
 

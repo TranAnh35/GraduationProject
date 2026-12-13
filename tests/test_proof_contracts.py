@@ -15,6 +15,7 @@ Each test names its theorem. Two kinds of check:
     `gain_identifiable_on_background`, `pixel_metric_disagrees_with_detection`).
 """
 
+import json
 import re
 import sys
 import unittest
@@ -28,7 +29,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from src.configs.config import CrossConditionConfig  # noqa: E402
-from src.data.waveform_io import normalize_waveforms_linear  # noqa: E402
+from src.data.waveform_io import normalize_waveforms, normalize_waveforms_linear  # noqa: E402
 from src.evaluation.metrics import (  # noqa: E402
     GroundTruthObject,
     ObjectCandidate,
@@ -48,6 +49,62 @@ ENFORCED_THEOREMS = (
     "per_scan_divisor_loses_amplitude",
     "gain_identifiable_on_background",
     "pixel_metric_disagrees_with_detection",
+    # Current star-patch contract (Geometry section 5 / Ranking section 4).
+    "centre_lattice_within",
+    "reference_defect_contains_centre",
+    "centre_lattice_misses_smallest",
+    "largest_defect_within_patch_span",
+    "current_star_patch_profile",
+    "wedgeBank3_partition",
+    # Epsilon-robust counterparts (interaction / stability).
+    "minimiser_with_interaction",
+    "interaction_minimiser_close",
+    "additive_minimiser_excess_risk_le",
+    "residInt_separated",
+    "residInt_condition_drift_le",
+    "variance_floor_leak_quantity_robust",
+    "normalizeByPeak_close",
+    "pipelineNorm_close",
+    # Tokenizer / pipeline operator contracts (BlockContracts, OperatorSpecs, PipelineSpec).
+    # Behavioural mirrors: TestPopulationZScoreContract below (numpy zscore path) and
+    # test_model_contract.py::test_patch_polarity_invariance (patchSign/alignPatchByCenter).
+    "zscore_affine",
+    "zscore_amplitude_lost",
+    "recover_of_zscore",
+    "alignByPeak_neg",
+    "patchSign_neg",
+    "alignPatchByCenter_neg",
+    "pipelineNorm_affine",
+    "normalizeByPeak_scale",
+    "peak_normalize_recover",
+    "peak_normalize_injective",
+    "batchCenter_of_large",
+    "batchCenter_of_small",
+    "centerDiffField_affine_eq_zero",
+    # Loss / training contracts (LossGuarantees, OptimizerSpecs) — spec level,
+    # gated by pred_loss_type/sigreg_weight switches in config.
+    "normalizedL1_affine",
+    "sigregFinite_eq_zero_iff",
+    "adamStep_zero_beta",
+    # Data / split structure (DataProcessing, ConditionLattice, Identifiability).
+    "linear_resample_kernel_nontrivial",
+    "pair_strata_partition",
+    "protocol_test_forces_unseen",
+    "factorial_specimen_diff",
+    "additive_of_mixedDiff_zero",
+    # Foundation: fundamental equation, composed-pipeline separation laws,
+    # blind optimisation domain, anchor recovery, zero-curvature reachability.
+    "obs_specimen_diff_close",
+    "factorial_mean_decomp",
+    "mean_interaction_le",
+    "Pipeline.run_separation_requires_tokenizer",
+    "Pipeline.encode_separation_requires_tokenizer",
+    "augTok_ne_of_anchor_ne",
+    "augTok_ne_imp",
+    "blind_domain_characterization",
+    "conditioned_solution_set_not_identified",
+    "zToken_determines_waveform",
+    "zero_curvature_never_learns",
 )
 
 
@@ -78,6 +135,34 @@ class TestLeanConstantsBindCode(unittest.TestCase):
             star_pitch, Fraction(target_side, grid_size - 1),
             "Lean star pitch no longer equals the pitch the code samples: "
             "re-derive star_blind for the new grid before trusting it",
+        )
+
+    def test_current_star_patch_constants_bind_code(self):
+        """patchStride / star radii / defect diameter range are the code's, not free numbers.
+
+        Changing `training.grid_stride` in pipeline.json, the config defaults, or the specimen
+        defect diameters must fail here instead of silently invalidating the centre-lattice
+        coverage theorems of Geometry section 5.
+        """
+        config = CrossConditionConfig()
+        pipeline = json.loads((REPO / "src" / "configs" / "pipeline.json").read_text(encoding="utf-8"))
+        self.assertEqual(lean_value("patchStride", "Geometry.lean"), config.grid_stride)
+        self.assertEqual(lean_value("patchStride", "Geometry.lean"), pipeline["training"]["grid_stride"])
+        radii = [lean_value(f"currentStarR{i}", "Geometry.lean") for i in (1, 2, 3)]
+        self.assertEqual(radii, [Fraction(r) for r in config.star_radii])
+
+        features = json.loads(
+            (REPO / "data" / "ground_truth" / "specimen_mask_features.json").read_text(encoding="utf-8")
+        )
+        diameters_mm = [f["diameter"] for s in features for f in s["features"] if f.get("diameter")]
+        # 10 mm == 9 px at the acquisition pitch (Geometry.defectRadius).
+        self.assertEqual(
+            lean_value("defectDiameterMinPx", "Geometry.lean"),
+            Fraction(str(min(diameters_mm))) * Fraction(9, 10),
+        )
+        self.assertEqual(
+            lean_value("defectDiameterMaxPx", "Geometry.lean"),
+            Fraction(str(max(diameters_mm))) * Fraction(9, 10),
         )
 
     def test_every_enforced_theorem_still_exists(self):
@@ -139,6 +224,60 @@ class TestPerScanDivisorLosesAmplitude(unittest.TestCase):
             "file_peak must keep the 3x probe contrast (gain_identifiable_on_background)",
         )
         np.testing.assert_allclose(after[0], 3.0 * before[0], atol=1e-5)
+
+
+class TestPopulationZScoreContract(unittest.TestCase):
+    """`zscore_affine` / `zscore_amplitude_lost`: the z-score (population std, as in
+    Lean `popVar` and the tokenizer's `correction=0`) is invariant to a positive
+    affine rescaling of the same probe and erases its absolute amplitude."""
+
+    def setUp(self):
+        rng = np.random.RandomState(7)
+        self.x = rng.randn(4, 128) * np.linspace(0.5, 2.0, 4)[:, None] + 3.0
+
+    def test_affine_rescaling_is_invariant(self):
+        scaled = 2.5 * self.x + 1.7
+        np.testing.assert_allclose(
+            normalize_waveforms(scaled, "zscore"),
+            normalize_waveforms(self.x, "zscore"),
+            atol=1e-5,
+        )
+
+    def test_probe_amplitude_is_erased_by_zscore(self):
+        # Doubling one probe's gain (a = 2, b = 0) must vanish under zscore, unlike
+        # file_peak (TestPerScanDivisorLosesAmplitude.test_file_peak_preserves_probe_amplitude).
+        scaled = self.x.copy()
+        scaled[1] *= 2.0
+        np.testing.assert_allclose(
+            normalize_waveforms(scaled, "zscore")[1],
+            normalize_waveforms(self.x, "zscore")[1],
+            atol=1e-5,
+        )
+
+
+class TestFoundationBlindDomain(unittest.TestCase):
+    """`blind_domain_characterization`: on a finite factorial instance, the blind
+    predictor `g0(s) = s + mean(N)` attains the condition-variance floor
+    `|P| * sum_c (N c - mean N)^2` and no blind predictor beats it."""
+
+    def test_blind_optimum_and_floor(self):
+        rng = np.random.RandomState(11)
+        N = rng.randn(5)
+        S = rng.randn(3)
+
+        def risk(g):
+            return float(sum((g(S[p]) - (N[c] + S[p])) ** 2 for p in range(3) for c in range(5)))
+
+        g0 = lambda s: s + N.mean()
+        floor = 3 * float(((N - N.mean()) ** 2).sum())
+        self.assertAlmostEqual(risk(g0), floor, places=9)
+        for _ in range(20):
+            w, b = rng.randn(), rng.randn()
+            self.assertLessEqual(risk(g0), risk(lambda s, w=w, b=b: w * s + b) + 1e-9)
+
+    def test_zero_condition_variance_gives_zero_floor(self):
+        N = np.full(4, 1.3)
+        self.assertAlmostEqual(float(((N - N.mean()) ** 2).sum()), 0.0, places=12)
 
 
 class TestPixelMetricDisagreesWithDetection(unittest.TestCase):

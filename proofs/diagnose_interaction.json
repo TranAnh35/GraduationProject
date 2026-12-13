@@ -1,0 +1,1679 @@
+{
+  "n_scans": 81,
+  "drift_by_hamming": {
+    "0": {
+      "n": 3,
+      "rel_dist_mean": 0.0,
+      "rel_dist_max": 0.0,
+      "cos_mean": 0.999999980131785,
+      "cos_min": 0.9999999403953552
+    },
+    "1": {
+      "n": 18,
+      "rel_dist_mean": 3.9302213986714682,
+      "rel_dist_max": 47.27867126464844,
+      "cos_mean": 0.3297825761967235,
+      "cos_min": -0.9414990544319153
+    },
+    "2": {
+      "n": 36,
+      "rel_dist_mean": 1.4854687286747827,
+      "rel_dist_max": 4.868251323699951,
+      "cos_mean": 0.014691962886394726,
+      "cos_min": -0.942527174949646
+    },
+    "3": {
+      "n": 24,
+      "rel_dist_mean": 1.2437048057715099,
+      "rel_dist_max": 2.1403167247772217,
+      "cos_mean": -0.0676859800684421,
+      "cos_min": -0.3886968493461609
+    }
+  },
+  "drift_by_changed_axes": {
+    "liftoff": {
+      "n": 6,
+      "rel_dist_mean": 0.7387491166591644,
+      "cos_mean": 0.7421056106686592
+    },
+    "none": {
+      "n": 3,
+      "rel_dist_mean": 0.0,
+      "cos_mean": 0.999999980131785
+    },
+    "sensor": {
+      "n": 6,
+      "rel_dist_mean": 9.387092361847559,
+      "cos_mean": 0.168128103017807
+    },
+    "sensor+liftoff": {
+      "n": 12,
+      "rel_dist_mean": 1.1829990496238072,
+      "cos_mean": -0.05964058265089989
+    },
+    "sensor+waveform": {
+      "n": 12,
+      "rel_dist_mean": 2.220766027768453,
+      "cos_mean": -0.035752610536292195
+    },
+    "sensor+waveform+liftoff": {
+      "n": 24,
+      "rel_dist_mean": 1.2437048057715099,
+      "cos_mean": -0.0676859800684421
+    },
+    "waveform": {
+      "n": 6,
+      "rel_dist_mean": 1.6648227175076802,
+      "cos_mean": 0.07911401490370433
+    },
+    "waveform+liftoff": {
+      "n": 12,
+      "rel_dist_mean": 1.0526411086320877,
+      "cos_mean": 0.13946908184637627
+    }
+  },
+  "factorial_DR_per_specimen": {
+    "Corrosion": {
+      "total_ss": 0.18064197472875476,
+      "main_share": {
+        "sensor": 0.07458845225975083,
+        "waveform": 0.08760633082489011,
+        "liftoff": 0.0770161239832443
+      },
+      "main_total_share": 0.23921090706788523,
+      "two_way_share": {
+        "sensor_waveform": 0.15112208151669734,
+        "sensor_liftoff": 0.14885425271698413,
+        "waveform_liftoff": 0.15426198799916635
+      },
+      "interaction_plus_resid_share": 0.306550770699267,
+      "two_way_total_share": 0.4542383222328478
+    },
+    "Rivet_v1": {
+      "total_ss": 0.0907492599991778,
+      "main_share": {
+        "sensor": 0.29050900924573064,
+        "waveform": 0.03098358385423896,
+        "liftoff": 0.013135240613311751
+      },
+      "main_total_share": 0.33462783371328136,
+      "two_way_share": {
+        "sensor_waveform": 0.3950430444298976,
+        "sensor_liftoff": 0.10080723220014098,
+        "waveform_liftoff": 0.026574246556571084
+      },
+      "interaction_plus_resid_share": 0.142947643100109,
+      "two_way_total_share": 0.5224245231866097
+    },
+    "Rivet_v2": {
+      "total_ss": 0.012641655791948035,
+      "main_share": {
+        "sensor": 0.30286975149134765,
+        "waveform": 0.03568119581689961,
+        "liftoff": 0.008723621943325932
+      },
+      "main_total_share": 0.3472745692515732,
+      "two_way_share": {
+        "sensor_waveform": 0.5096107027324956,
+        "sensor_liftoff": 0.05318719799534843,
+        "waveform_liftoff": 0.014630412945011913
+      },
+      "interaction_plus_resid_share": 0.07529711707557085,
+      "two_way_total_share": 0.577428313672856
+    }
+  },
+  "specimen_separation_same_condition": {
+    "mean": 0.0424014152182887,
+    "median": 0.025181598961353302,
+    "min": 0.0038753056433051825
+  },
+  "condition_drift_hamming3_same_specimen": {
+    "mean": 0.03891012208381047,
+    "median": 0.035588933154940605,
+    "max": 0.08665718138217926
+  },
+  "frac_drift3_exceeds_median_separation": 0.6666666666666666,
+  "rows": [
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Corrosion",
+      "waveform": "Chirp",
+      "liftoff": "z1",
+      "dr_norm": 0.014534066431224346,
+      "defect_ptp_mean": 1.1521568298339844,
+      "bg_ptp_median": 1.150410532951355
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Corrosion",
+      "waveform": "Chirp",
+      "liftoff": "z2",
+      "dr_norm": 0.003822315949946642,
+      "defect_ptp_mean": 1.180885910987854,
+      "bg_ptp_median": 1.1809858083724976
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Corrosion",
+      "waveform": "Chirp",
+      "liftoff": "z3",
+      "dr_norm": 0.005383890587836504,
+      "defect_ptp_mean": 1.1968775987625122,
+      "bg_ptp_median": 1.1965768337249756
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Corrosion",
+      "waveform": "Gauss",
+      "liftoff": "z1",
+      "dr_norm": 0.008253316394984722,
+      "defect_ptp_mean": 1.111514687538147,
+      "bg_ptp_median": 1.109423279762268
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Corrosion",
+      "waveform": "Gauss",
+      "liftoff": "z2",
+      "dr_norm": 0.003526820335537195,
+      "defect_ptp_mean": 1.1465967893600464,
+      "bg_ptp_median": 1.1456884145736694
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Corrosion",
+      "waveform": "Gauss",
+      "liftoff": "z3",
+      "dr_norm": 0.004719617776572704,
+      "defect_ptp_mean": 1.1709089279174805,
+      "bg_ptp_median": 1.1711422204971313
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Corrosion",
+      "waveform": "Square",
+      "liftoff": "z1",
+      "dr_norm": 0.00891857035458088,
+      "defect_ptp_mean": 1.069483757019043,
+      "bg_ptp_median": 1.0687482357025146
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Corrosion",
+      "waveform": "Square",
+      "liftoff": "z2",
+      "dr_norm": 0.005705131217837334,
+      "defect_ptp_mean": 1.0869539976119995,
+      "bg_ptp_median": 1.0868979692459106
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Corrosion",
+      "waveform": "Square",
+      "liftoff": "z3",
+      "dr_norm": 0.005471739452332258,
+      "defect_ptp_mean": 1.0905771255493164,
+      "bg_ptp_median": 1.0905777215957642
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Chirp",
+      "liftoff": "z1",
+      "dr_norm": 0.17360858619213104,
+      "defect_ptp_mean": 1.1191548109054565,
+      "bg_ptp_median": 1.1092605590820312
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Chirp",
+      "liftoff": "z2",
+      "dr_norm": 0.054595597088336945,
+      "defect_ptp_mean": 1.1320693492889404,
+      "bg_ptp_median": 1.1284430027008057
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Chirp",
+      "liftoff": "z3",
+      "dr_norm": 0.02296128310263157,
+      "defect_ptp_mean": 1.1647461652755737,
+      "bg_ptp_median": 1.1627542972564697
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Gauss",
+      "liftoff": "z2",
+      "dr_norm": 0.03477764129638672,
+      "defect_ptp_mean": 1.0805325508117676,
+      "bg_ptp_median": 1.074617624282837
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Gauss",
+      "liftoff": "z3",
+      "dr_norm": 0.014209627173841,
+      "defect_ptp_mean": 1.1088814735412598,
+      "bg_ptp_median": 1.1060755252838135
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Gauss",
+      "liftoff": "z1",
+      "dr_norm": 0.062155332416296005,
+      "defect_ptp_mean": 1.0771739482879639,
+      "bg_ptp_median": 1.0652450323104858
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Square",
+      "liftoff": "z2",
+      "dr_norm": 0.02543988637626171,
+      "defect_ptp_mean": 1.0758061408996582,
+      "bg_ptp_median": 1.075193166732788
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Square",
+      "liftoff": "z1",
+      "dr_norm": 0.059902798384428024,
+      "defect_ptp_mean": 1.0928136110305786,
+      "bg_ptp_median": 1.0844082832336426
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Square",
+      "liftoff": "z3",
+      "dr_norm": 0.012084772810339928,
+      "defect_ptp_mean": 1.0816528797149658,
+      "bg_ptp_median": 1.081747055053711
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Chirp",
+      "liftoff": "z1",
+      "dr_norm": 0.023160846903920174,
+      "defect_ptp_mean": 1.1196845769882202,
+      "bg_ptp_median": 1.1134729385375977
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Chirp",
+      "liftoff": "z2",
+      "dr_norm": 0.014970804564654827,
+      "defect_ptp_mean": 1.1562879085540771,
+      "bg_ptp_median": 1.1521375179290771
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Chirp",
+      "liftoff": "z3",
+      "dr_norm": 0.014630378223955631,
+      "defect_ptp_mean": 1.0846929550170898,
+      "bg_ptp_median": 1.0817015171051025
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Gauss",
+      "liftoff": "z1",
+      "dr_norm": 0.027869703248143196,
+      "defect_ptp_mean": 1.0223716497421265,
+      "bg_ptp_median": 1.0097882747650146
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Gauss",
+      "liftoff": "z2",
+      "dr_norm": 0.01401064544916153,
+      "defect_ptp_mean": 1.128823161125183,
+      "bg_ptp_median": 1.1218446493148804
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Gauss",
+      "liftoff": "z3",
+      "dr_norm": 0.00897348951548338,
+      "defect_ptp_mean": 1.1309723854064941,
+      "bg_ptp_median": 1.1270804405212402
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Square",
+      "liftoff": "z1",
+      "dr_norm": 0.031815674155950546,
+      "defect_ptp_mean": 1.045135736465454,
+      "bg_ptp_median": 1.0460789203643799
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Square",
+      "liftoff": "z2",
+      "dr_norm": 0.019991040229797363,
+      "defect_ptp_mean": 1.0335265398025513,
+      "bg_ptp_median": 1.035751223564148
+    },
+    {
+      "sensor": "Hall_Air_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Square",
+      "liftoff": "z3",
+      "dr_norm": 0.014815189875662327,
+      "defect_ptp_mean": 1.050023078918457,
+      "bg_ptp_median": 1.0499672889709473
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Corrosion",
+      "waveform": "Chirp",
+      "liftoff": "z1",
+      "dr_norm": 0.006062766071408987,
+      "defect_ptp_mean": 1.5354804992675781,
+      "bg_ptp_median": 1.533950686454773
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Corrosion",
+      "waveform": "Chirp",
+      "liftoff": "z2",
+      "dr_norm": 0.0026823501102626324,
+      "defect_ptp_mean": 1.5790865421295166,
+      "bg_ptp_median": 1.5793249607086182
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Corrosion",
+      "waveform": "Chirp",
+      "liftoff": "z3",
+      "dr_norm": 0.008863802999258041,
+      "defect_ptp_mean": 1.5463457107543945,
+      "bg_ptp_median": 1.5445727109909058
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Corrosion",
+      "waveform": "Gauss",
+      "liftoff": "z1",
+      "dr_norm": 0.03452806547284126,
+      "defect_ptp_mean": 1.2567553520202637,
+      "bg_ptp_median": 1.2470673322677612
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Corrosion",
+      "waveform": "Gauss",
+      "liftoff": "z2",
+      "dr_norm": 0.015335561707615852,
+      "defect_ptp_mean": 1.3339049816131592,
+      "bg_ptp_median": 1.3287642002105713
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Corrosion",
+      "waveform": "Gauss",
+      "liftoff": "z3",
+      "dr_norm": 0.004418640863150358,
+      "defect_ptp_mean": 1.3863146305084229,
+      "bg_ptp_median": 1.3838121891021729
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Corrosion",
+      "waveform": "Square",
+      "liftoff": "z1",
+      "dr_norm": 0.03342069312930107,
+      "defect_ptp_mean": 1.461740255355835,
+      "bg_ptp_median": 1.46012544631958
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Corrosion",
+      "waveform": "Square",
+      "liftoff": "z2",
+      "dr_norm": 0.01572456583380699,
+      "defect_ptp_mean": 1.452751874923706,
+      "bg_ptp_median": 1.4521393775939941
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Corrosion",
+      "waveform": "Square",
+      "liftoff": "z3",
+      "dr_norm": 0.00549151049926877,
+      "defect_ptp_mean": 1.540236473083496,
+      "bg_ptp_median": 1.540206789970398
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Chirp",
+      "liftoff": "z1",
+      "dr_norm": 0.07635346055030823,
+      "defect_ptp_mean": 1.4664890766143799,
+      "bg_ptp_median": 1.4590067863464355
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Chirp",
+      "liftoff": "z2",
+      "dr_norm": 0.03229745104908943,
+      "defect_ptp_mean": 1.5361977815628052,
+      "bg_ptp_median": 1.5319031476974487
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Chirp",
+      "liftoff": "z3",
+      "dr_norm": 0.010851076804101467,
+      "defect_ptp_mean": 1.569321632385254,
+      "bg_ptp_median": 1.5682917833328247
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Gauss",
+      "liftoff": "z1",
+      "dr_norm": 0.04135434702038765,
+      "defect_ptp_mean": 1.3069472312927246,
+      "bg_ptp_median": 1.2956615686416626
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Gauss",
+      "liftoff": "z2",
+      "dr_norm": 0.01681997999548912,
+      "defect_ptp_mean": 1.3640069961547852,
+      "bg_ptp_median": 1.3582851886749268
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Gauss",
+      "liftoff": "z3",
+      "dr_norm": 0.00821602065116167,
+      "defect_ptp_mean": 1.3991196155548096,
+      "bg_ptp_median": 1.396286964416504
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Square",
+      "liftoff": "z1",
+      "dr_norm": 0.020315151661634445,
+      "defect_ptp_mean": 1.6759392023086548,
+      "bg_ptp_median": 1.675670862197876
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Square",
+      "liftoff": "z2",
+      "dr_norm": 0.01463995035737753,
+      "defect_ptp_mean": 1.5149544477462769,
+      "bg_ptp_median": 1.5160436630249023
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v1",
+      "waveform": "Square",
+      "liftoff": "z3",
+      "dr_norm": 0.015443145297467709,
+      "defect_ptp_mean": 1.516953468322754,
+      "bg_ptp_median": 1.5140867233276367
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Chirp",
+      "liftoff": "z1",
+      "dr_norm": 0.041764996945858,
+      "defect_ptp_mean": 1.3742550611495972,
+      "bg_ptp_median": 1.360906720161438
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Chirp",
+      "liftoff": "z2",
+      "dr_norm": 0.02096104994416237,
+      "defect_ptp_mean": 1.482867956161499,
+      "bg_ptp_median": 1.477473497390747
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Chirp",
+      "liftoff": "z3",
+      "dr_norm": 0.015959864482283592,
+      "defect_ptp_mean": 1.5248465538024902,
+      "bg_ptp_median": 1.523790717124939
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Gauss",
+      "liftoff": "z1",
+      "dr_norm": 0.026270577684044838,
+      "defect_ptp_mean": 1.2629791498184204,
+      "bg_ptp_median": 1.2516658306121826
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Gauss",
+      "liftoff": "z2",
+      "dr_norm": 0.015477415174245834,
+      "defect_ptp_mean": 1.3270759582519531,
+      "bg_ptp_median": 1.3217809200286865
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Gauss",
+      "liftoff": "z3",
+      "dr_norm": 0.009471956640481949,
+      "defect_ptp_mean": 1.366543173789978,
+      "bg_ptp_median": 1.3636080026626587
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Square",
+      "liftoff": "z1",
+      "dr_norm": 0.03541823476552963,
+      "defect_ptp_mean": 1.4409414529800415,
+      "bg_ptp_median": 1.4398431777954102
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Square",
+      "liftoff": "z2",
+      "dr_norm": 0.022136706858873367,
+      "defect_ptp_mean": 1.5021986961364746,
+      "bg_ptp_median": 1.50249445438385
+    },
+    {
+      "sensor": "Hall_Pot_Core",
+      "specimen": "Rivet_v2",
+      "waveform": "Square",
+      "liftoff": "z3",
+      "dr_norm": 0.014162318781018257,
+      "defect_ptp_mean": 1.5056157112121582,
+      "bg_ptp_median": 1.505765676498413
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Corrosion",
+      "waveform": "Chirp",
+      "liftoff": "z1",
+      "dr_norm": 0.042362093925476074,
+      "defect_ptp_mean": 0.8960551619529724,
+      "bg_ptp_median": 0.8944382667541504
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Corrosion",
+      "waveform": "Chirp",
+      "liftoff": "z2",
+      "dr_norm": 0.013277449645102024,
+      "defect_ptp_mean": 0.9235634803771973,
+      "bg_ptp_median": 0.9220139980316162
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Corrosion",
+      "waveform": "Chirp",
+      "liftoff": "z3",
+      "dr_norm": 0.0054902262054383755,
+      "defect_ptp_mean": 0.9370492696762085,
+      "bg_ptp_median": 0.9367282390594482
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Corrosion",
+      "waveform": "Gauss",
+      "liftoff": "z1",
+      "dr_norm": 0.03619910776615143,
+      "defect_ptp_mean": 0.9348675012588501,
+      "bg_ptp_median": 0.9281446933746338
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Corrosion",
+      "waveform": "Gauss",
+      "liftoff": "z2",
+      "dr_norm": 0.012211603112518787,
+      "defect_ptp_mean": 0.9795399904251099,
+      "bg_ptp_median": 0.9753974080085754
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Corrosion",
+      "waveform": "Gauss",
+      "liftoff": "z3",
+      "dr_norm": 0.0017913479823619127,
+      "defect_ptp_mean": 1.0165132284164429,
+      "bg_ptp_median": 1.0152592658996582
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Corrosion",
+      "waveform": "Square",
+      "liftoff": "z1",
+      "dr_norm": 0.4260730445384979,
+      "defect_ptp_mean": 0.7335934638977051,
+      "bg_ptp_median": 0.8774369955062866
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Corrosion",
+      "waveform": "Square",
+      "liftoff": "z2",
+      "dr_norm": 0.007080641109496355,
+      "defect_ptp_mean": 0.9600086212158203,
+      "bg_ptp_median": 0.959213137626648
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Corrosion",
+      "waveform": "Square",
+      "liftoff": "z3",
+      "dr_norm": 0.0026064408011734486,
+      "defect_ptp_mean": 0.9574925303459167,
+      "bg_ptp_median": 0.9574059844017029
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v1",
+      "waveform": "Chirp",
+      "liftoff": "z1",
+      "dr_norm": 0.12082105875015259,
+      "defect_ptp_mean": 0.8985848426818848,
+      "bg_ptp_median": 0.8868621587753296
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v1",
+      "waveform": "Chirp",
+      "liftoff": "z2",
+      "dr_norm": 0.06389787048101425,
+      "defect_ptp_mean": 0.926447868347168,
+      "bg_ptp_median": 0.9194226264953613
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v1",
+      "waveform": "Chirp",
+      "liftoff": "z3",
+      "dr_norm": 0.035570330917835236,
+      "defect_ptp_mean": 0.9437857270240784,
+      "bg_ptp_median": 0.9393991231918335
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v1",
+      "waveform": "Gauss",
+      "liftoff": "z1",
+      "dr_norm": 0.08842331171035767,
+      "defect_ptp_mean": 0.944599986076355,
+      "bg_ptp_median": 0.9263142347335815
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v1",
+      "waveform": "Gauss",
+      "liftoff": "z2",
+      "dr_norm": 0.04709380120038986,
+      "defect_ptp_mean": 0.9814870953559875,
+      "bg_ptp_median": 0.969733476638794
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v1",
+      "waveform": "Gauss",
+      "liftoff": "z3",
+      "dr_norm": 0.027051890268921852,
+      "defect_ptp_mean": 1.0135788917541504,
+      "bg_ptp_median": 1.0065243244171143
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v1",
+      "waveform": "Square",
+      "liftoff": "z1",
+      "dr_norm": 0.07778008282184601,
+      "defect_ptp_mean": 0.9366048574447632,
+      "bg_ptp_median": 0.935533881187439
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v1",
+      "waveform": "Square",
+      "liftoff": "z2",
+      "dr_norm": 0.039463870227336884,
+      "defect_ptp_mean": 0.9315745830535889,
+      "bg_ptp_median": 0.9311386346817017
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v1",
+      "waveform": "Square",
+      "liftoff": "z3",
+      "dr_norm": 0.021738771349191666,
+      "defect_ptp_mean": 0.9350398182868958,
+      "bg_ptp_median": 0.9347901940345764
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v2",
+      "waveform": "Chirp",
+      "liftoff": "z1",
+      "dr_norm": 0.016898641362786293,
+      "defect_ptp_mean": 0.9075046181678772,
+      "bg_ptp_median": 0.9031460285186768
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v2",
+      "waveform": "Chirp",
+      "liftoff": "z2",
+      "dr_norm": 0.015548627823591232,
+      "defect_ptp_mean": 0.9038316607475281,
+      "bg_ptp_median": 0.8997083902359009
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v2",
+      "waveform": "Chirp",
+      "liftoff": "z3",
+      "dr_norm": 0.010969256982207298,
+      "defect_ptp_mean": 0.9282717108726501,
+      "bg_ptp_median": 0.9249080419540405
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v2",
+      "waveform": "Gauss",
+      "liftoff": "z1",
+      "dr_norm": 0.02422497421503067,
+      "defect_ptp_mean": 0.8003334403038025,
+      "bg_ptp_median": 0.7883423566818237
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v2",
+      "waveform": "Gauss",
+      "liftoff": "z2",
+      "dr_norm": 0.018539423123002052,
+      "defect_ptp_mean": 0.9695777893066406,
+      "bg_ptp_median": 0.9613560438156128
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v2",
+      "waveform": "Gauss",
+      "liftoff": "z3",
+      "dr_norm": 0.012196016497910023,
+      "defect_ptp_mean": 1.0038530826568604,
+      "bg_ptp_median": 0.9986568093299866
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v2",
+      "waveform": "Square",
+      "liftoff": "z1",
+      "dr_norm": 0.03788844123482704,
+      "defect_ptp_mean": 0.9198361039161682,
+      "bg_ptp_median": 0.9200390577316284
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v2",
+      "waveform": "Square",
+      "liftoff": "z2",
+      "dr_norm": 0.02205190621316433,
+      "defect_ptp_mean": 0.9186044931411743,
+      "bg_ptp_median": 0.9190875291824341
+    },
+    {
+      "sensor": "TMR",
+      "specimen": "Rivet_v2",
+      "waveform": "Square",
+      "liftoff": "z3",
+      "dr_norm": 0.01583174243569374,
+      "defect_ptp_mean": 0.9196934103965759,
+      "bg_ptp_median": 0.9195107221603394
+    }
+  ],
+  "drift": [
+    {
+      "specimen": "Corrosion",
+      "hamming": 1,
+      "changed": "waveform",
+      "rel_dist": 1.8137484788894653,
+      "cos": 0.1123085767030716,
+      "cos_aligned": 0.36575835943222046,
+      "best_lag": 91,
+      "mag_dist": 0.9404299855232239
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 0.9424929022789001,
+      "cos": 0.3446122705936432,
+      "cos_aligned": 0.5642167925834656,
+      "best_lag": 19,
+      "mag_dist": 0.7199164032936096
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 1.030600666999817,
+      "cos": 0.2503696084022522,
+      "cos_aligned": 0.5220423340797424,
+      "best_lag": 104,
+      "mag_dist": 0.7342250943183899
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 1,
+      "changed": "waveform",
+      "rel_dist": 1.1840548515319824,
+      "cos": 0.24550996720790863,
+      "cos_aligned": 0.45171356201171875,
+      "best_lag": 56,
+      "mag_dist": 0.8652015924453735
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 0.8318860530853271,
+      "cos": 0.5871129035949707,
+      "cos_aligned": 0.5904038548469543,
+      "best_lag": 1,
+      "mag_dist": 0.7340053915977478
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 0.918486475944519,
+      "cos": 0.4123516082763672,
+      "cos_aligned": 0.5679789781570435,
+      "best_lag": 69,
+      "mag_dist": 0.7455350160598755
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 0,
+      "changed": "none",
+      "rel_dist": 0.0,
+      "cos": 1.0,
+      "cos_aligned": 1.0,
+      "best_lag": 0,
+      "mag_dist": 0.0
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 1,
+      "changed": "liftoff",
+      "rel_dist": 0.842381477355957,
+      "cos": 0.5468249917030334,
+      "cos_aligned": 0.7981926798820496,
+      "best_lag": 15,
+      "mag_dist": 0.5090582966804504
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 1,
+      "changed": "liftoff",
+      "rel_dist": 1.0559673309326172,
+      "cos": 0.21298514306545258,
+      "cos_aligned": 0.7212690114974976,
+      "best_lag": 24,
+      "mag_dist": 0.43085697293281555
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 1,
+      "changed": "waveform",
+      "rel_dist": 3.0434443950653076,
+      "cos": 0.023608777672052383,
+      "cos_aligned": 0.40921059250831604,
+      "best_lag": 26,
+      "mag_dist": 0.9553157687187195
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 1.3380857706069946,
+      "cos": 0.02204391360282898,
+      "cos_aligned": 0.40256181359291077,
+      "best_lag": 26,
+      "mag_dist": 0.9475641250610352
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 1.061591625213623,
+      "cos": 0.026022272184491158,
+      "cos_aligned": 0.39343929290771484,
+      "best_lag": 26,
+      "mag_dist": 0.9364007115364075
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 1.141594648361206,
+      "cos": 0.0291273333132267,
+      "cos_aligned": 0.4186963737010956,
+      "best_lag": 6,
+      "mag_dist": 1.0522538423538208
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 1.012625813484192,
+      "cos": 0.06504359841346741,
+      "cos_aligned": 0.42578694224357605,
+      "best_lag": 6,
+      "mag_dist": 1.0236313343048096
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 1,
+      "changed": "waveform",
+      "rel_dist": 1.421735405921936,
+      "cos": 0.026642490178346634,
+      "cos_aligned": 0.41584357619285583,
+      "best_lag": 6,
+      "mag_dist": 1.0561617612838745
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 1,
+      "changed": "liftoff",
+      "rel_dist": 0.6269440054893494,
+      "cos": 0.9269192814826965,
+      "cos_aligned": 0.9269192814826965,
+      "best_lag": 0,
+      "mag_dist": 0.3459959924221039
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 0,
+      "changed": "none",
+      "rel_dist": 0.0,
+      "cos": 0.9999999403953552,
+      "cos_aligned": 0.9999998807907104,
+      "best_lag": 0,
+      "mag_dist": 0.0
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 1,
+      "changed": "liftoff",
+      "rel_dist": 0.8236083388328552,
+      "cos": 0.898108184337616,
+      "cos_aligned": 0.8981080651283264,
+      "best_lag": 0,
+      "mag_dist": 0.28208503127098083
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 1,
+      "changed": "waveform",
+      "rel_dist": 1.202886939048767,
+      "cos": 0.0570099875330925,
+      "cos_aligned": 0.31922900676727295,
+      "best_lag": 40,
+      "mag_dist": 1.0480965375900269
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 1.078014612197876,
+      "cos": 0.06301174312829971,
+      "cos_aligned": 0.3235348165035248,
+      "best_lag": 40,
+      "mag_dist": 1.043613076210022
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 1.096526861190796,
+      "cos": 0.009882966056466103,
+      "cos_aligned": 0.3217942416667938,
+      "best_lag": 106,
+      "mag_dist": 1.0538475513458252
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 1,
+      "changed": "waveform",
+      "rel_dist": 1.323066234588623,
+      "cos": 0.009604290127754211,
+      "cos_aligned": 0.29035189747810364,
+      "best_lag": 6,
+      "mag_dist": 1.1590485572814941
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 1.1284112930297852,
+      "cos": -0.09013678878545761,
+      "cos_aligned": 0.2887289822101593,
+      "best_lag": 123,
+      "mag_dist": 1.1563289165496826
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "waveform+liftoff",
+      "rel_dist": 1.0513765811920166,
+      "cos": -0.045812446624040604,
+      "cos_aligned": 0.28937235474586487,
+      "best_lag": 7,
+      "mag_dist": 1.152017593383789
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 0,
+      "changed": "none",
+      "rel_dist": 0.0,
+      "cos": 1.0,
+      "cos_aligned": 1.0000001192092896,
+      "best_lag": 0,
+      "mag_dist": 0.0
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 1,
+      "changed": "liftoff",
+      "rel_dist": 0.5420547723770142,
+      "cos": 0.8761085867881775,
+      "cos_aligned": 0.8978558778762817,
+      "best_lag": 127,
+      "mag_dist": 0.11192246526479721
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 1,
+      "changed": "liftoff",
+      "rel_dist": 0.5415387749671936,
+      "cos": 0.9916874766349792,
+      "cos_aligned": 0.9916874766349792,
+      "best_lag": 0,
+      "mag_dist": 0.1375809609889984
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 1.2910829782485962,
+      "cos": -0.15061914920806885,
+      "cos_aligned": 0.420092910528183,
+      "best_lag": 105,
+      "mag_dist": 0.930266261100769
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.15076744556427,
+      "cos": -0.3886968493461609,
+      "cos_aligned": 0.4699475169181824,
+      "best_lag": 122,
+      "mag_dist": 0.7072005271911621
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.468957543373108,
+      "cos": -0.08556565642356873,
+      "cos_aligned": 0.3719587028026581,
+      "best_lag": 104,
+      "mag_dist": 1.017228126525879
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 4.137940406799316,
+      "cos": -0.14648057520389557,
+      "cos_aligned": 0.31276074051856995,
+      "best_lag": 71,
+      "mag_dist": 1.1434834003448486
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 2.1403167247772217,
+      "cos": -0.1815185248851776,
+      "cos_aligned": 0.3584192991256714,
+      "best_lag": 70,
+      "mag_dist": 1.0696524381637573
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.2334990501403809,
+      "cos": -0.2785954177379608,
+      "cos_aligned": 0.44103726744651794,
+      "best_lag": 70,
+      "mag_dist": 0.9281783699989319
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 1,
+      "changed": "sensor",
+      "rel_dist": 2.9975123405456543,
+      "cos": 0.8082172274589539,
+      "cos_aligned": 0.8082172870635986,
+      "best_lag": 0,
+      "mag_dist": 0.6396468877792358
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 1.0970165729522705,
+      "cos": 0.823868453502655,
+      "cos_aligned": 0.831103503704071,
+      "best_lag": 1,
+      "mag_dist": 0.6222078204154968
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 0.8555076718330383,
+      "cos": 0.5255807042121887,
+      "cos_aligned": 0.8979461193084717,
+      "best_lag": 65,
+      "mag_dist": 0.23720026016235352
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 1.6310032606124878,
+      "cos": -0.013929140754044056,
+      "cos_aligned": 0.4242812395095825,
+      "best_lag": 28,
+      "mag_dist": 0.9510532021522522
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.1494646072387695,
+      "cos": -0.02835029736161232,
+      "cos_aligned": 0.4164450168609619,
+      "best_lag": 28,
+      "mag_dist": 0.9359658360481262
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.0232468843460083,
+      "cos": -0.03925269469618797,
+      "cos_aligned": 0.42064720392227173,
+      "best_lag": 28,
+      "mag_dist": 0.9433692097663879
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 1.3210610151290894,
+      "cos": -0.19454346597194672,
+      "cos_aligned": 0.42519307136535645,
+      "best_lag": 124,
+      "mag_dist": 1.0454350709915161
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.0959265232086182,
+      "cos": -0.2176254540681839,
+      "cos_aligned": 0.4377884864807129,
+      "best_lag": 124,
+      "mag_dist": 1.0271118879318237
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.0429755449295044,
+      "cos": -0.2514888346195221,
+      "cos_aligned": 0.43807366490364075,
+      "best_lag": 124,
+      "mag_dist": 1.0017887353897095
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 1,
+      "changed": "sensor",
+      "rel_dist": 0.6958721280097961,
+      "cos": 0.9299750328063965,
+      "cos_aligned": 0.9299749732017517,
+      "best_lag": 0,
+      "mag_dist": 0.35417279601097107
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 0.7991395592689514,
+      "cos": 0.861524760723114,
+      "cos_aligned": 0.8990338444709778,
+      "best_lag": 65,
+      "mag_dist": 0.3259059190750122
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 0.8947201371192932,
+      "cos": 0.5157775282859802,
+      "cos_aligned": 0.700054943561554,
+      "best_lag": 6,
+      "mag_dist": 0.6509898900985718
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 1.65196692943573,
+      "cos": -0.002196604385972023,
+      "cos_aligned": 0.30499058961868286,
+      "best_lag": 46,
+      "mag_dist": 1.0364627838134766
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.2163350582122803,
+      "cos": -0.03446800261735916,
+      "cos_aligned": 0.2986714541912079,
+      "best_lag": 99,
+      "mag_dist": 1.0432966947555542
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.1278140544891357,
+      "cos": -0.020260129123926163,
+      "cos_aligned": 0.29489654302597046,
+      "best_lag": 101,
+      "mag_dist": 1.066233515739441
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 1.474758505821228,
+      "cos": -0.2985985577106476,
+      "cos_aligned": 0.29975613951683044,
+      "best_lag": 1,
+      "mag_dist": 1.1532535552978516
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.226316213607788,
+      "cos": -0.27462735772132874,
+      "cos_aligned": 0.29366639256477356,
+      "best_lag": 65,
+      "mag_dist": 1.132138967514038
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.1166824102401733,
+      "cos": -0.26593732833862305,
+      "cos_aligned": 0.30729448795318604,
+      "best_lag": 65,
+      "mag_dist": 1.1391241550445557
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 1,
+      "changed": "sensor",
+      "rel_dist": 0.9609696865081787,
+      "cos": 0.5909922122955322,
+      "cos_aligned": 0.9117208123207092,
+      "best_lag": 7,
+      "mag_dist": 0.22837333381175995
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 0.8361414670944214,
+      "cos": 0.5640988945960999,
+      "cos_aligned": 0.9547022581100464,
+      "best_lag": 8,
+      "mag_dist": 0.18027286231517792
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 0.8372344970703125,
+      "cos": 0.5584635734558105,
+      "cos_aligned": 0.9471809267997742,
+      "best_lag": 8,
+      "mag_dist": 0.2186087816953659
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 4.868251323699951,
+      "cos": -0.014585467055439949,
+      "cos_aligned": 0.3077530264854431,
+      "best_lag": 104,
+      "mag_dist": 1.1108624935150146
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.8133829832077026,
+      "cos": -0.024183116853237152,
+      "cos_aligned": 0.2854497730731964,
+      "best_lag": 103,
+      "mag_dist": 1.0810787677764893
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.2811636924743652,
+      "cos": -0.21314620971679688,
+      "cos_aligned": 0.5261736512184143,
+      "best_lag": 115,
+      "mag_dist": 0.704917311668396
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 4.081151485443115,
+      "cos": 0.10082113742828369,
+      "cos_aligned": 0.29724976420402527,
+      "best_lag": 70,
+      "mag_dist": 1.1639455556869507
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.6974012851715088,
+      "cos": -0.0023264612536877394,
+      "cos_aligned": 0.3259374499320984,
+      "best_lag": 57,
+      "mag_dist": 1.079530954360962
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.0215486288070679,
+      "cos": -0.008012096397578716,
+      "cos_aligned": 0.29739871621131897,
+      "best_lag": 71,
+      "mag_dist": 1.1021885871887207
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 1,
+      "changed": "sensor",
+      "rel_dist": 47.27867126464844,
+      "cos": 0.5029236078262329,
+      "cos_aligned": 0.7481849789619446,
+      "best_lag": 10,
+      "mag_dist": 0.769923985004425
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 1.7347469329833984,
+      "cos": -0.8684970736503601,
+      "cos_aligned": 0.8684971332550049,
+      "best_lag": 0,
+      "mag_dist": 0.3895719349384308
+    },
+    {
+      "specimen": "Corrosion",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 1.0864717960357666,
+      "cos": -0.16255255043506622,
+      "cos_aligned": 0.7587467432022095,
+      "best_lag": 38,
+      "mag_dist": 0.2765091359615326
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 2.2376577854156494,
+      "cos": 0.015117496252059937,
+      "cos_aligned": 0.4319842755794525,
+      "best_lag": 28,
+      "mag_dist": 0.9459371566772461
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.4466298818588257,
+      "cos": 0.021137619391083717,
+      "cos_aligned": 0.4311637580394745,
+      "best_lag": 28,
+      "mag_dist": 0.9420986175537109
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.1554542779922485,
+      "cos": 0.014756216667592525,
+      "cos_aligned": 0.42038482427597046,
+      "best_lag": 28,
+      "mag_dist": 0.9397984743118286
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 1.637628436088562,
+      "cos": 0.16837577521800995,
+      "cos_aligned": 0.41703400015830994,
+      "best_lag": 123,
+      "mag_dist": 1.0566952228546143
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.1498380899429321,
+      "cos": 0.1882137954235077,
+      "cos_aligned": 0.4204021096229553,
+      "best_lag": 124,
+      "mag_dist": 1.0482070446014404
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 0.9984997510910034,
+      "cos": 0.22911770641803741,
+      "cos_aligned": 0.44430217146873474,
+      "best_lag": 124,
+      "mag_dist": 1.0209962129592896
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 1,
+      "changed": "sensor",
+      "rel_dist": 2.2306885719299316,
+      "cos": -0.8818404078483582,
+      "cos_aligned": 0.9044458270072937,
+      "best_lag": 1,
+      "mag_dist": 0.4410969018936157
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 1.608391523361206,
+      "cos": -0.8750082850456238,
+      "cos_aligned": 0.9001345038414001,
+      "best_lag": 1,
+      "mag_dist": 0.43488720059394836
+    },
+    {
+      "specimen": "Rivet_v1",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 1.3127379417419434,
+      "cos": -0.8150766491889954,
+      "cos_aligned": 0.872265100479126,
+      "best_lag": 65,
+      "mag_dist": 0.4220831096172333
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 1.1466758251190186,
+      "cos": -0.030833130702376366,
+      "cos_aligned": 0.319042444229126,
+      "best_lag": 42,
+      "mag_dist": 1.0446364879608154
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.12051260471344,
+      "cos": -0.017097020521759987,
+      "cos_aligned": 0.3225412368774414,
+      "best_lag": 106,
+      "mag_dist": 1.0458372831344604
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.06558358669281,
+      "cos": -0.024071311578154564,
+      "cos_aligned": 0.3294692933559418,
+      "best_lag": 42,
+      "mag_dist": 1.0379678010940552
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "sensor+waveform",
+      "rel_dist": 1.1700143814086914,
+      "cos": 0.1384403556585312,
+      "cos_aligned": 0.3289961814880371,
+      "best_lag": 123,
+      "mag_dist": 1.1304117441177368
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.0894509553909302,
+      "cos": 0.13098348677158356,
+      "cos_aligned": 0.29096490144729614,
+      "best_lag": 8,
+      "mag_dist": 1.1403425931930542
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 3,
+      "changed": "sensor+waveform+liftoff",
+      "rel_dist": 1.0171475410461426,
+      "cos": 0.14655041694641113,
+      "cos_aligned": 0.2935206890106201,
+      "best_lag": 124,
+      "mag_dist": 1.1532233953475952
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 1,
+      "changed": "sensor",
+      "rel_dist": 2.1588401794433594,
+      "cos": -0.9414990544319153,
+      "cos_aligned": 0.9695324897766113,
+      "best_lag": 66,
+      "mag_dist": 0.1670181155204773
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 1.6694209575653076,
+      "cos": -0.942527174949646,
+      "cos_aligned": 0.970935583114624,
+      "best_lag": 2,
+      "mag_dist": 0.19861626625061035
+    },
+    {
+      "specimen": "Rivet_v2",
+      "hamming": 2,
+      "changed": "sensor+liftoff",
+      "rel_dist": 1.4644595384597778,
+      "cos": -0.9013391733169556,
+      "cos_aligned": 0.9543373584747314,
+      "best_lag": 3,
+      "mag_dist": 0.20685651898384094
+    }
+  ]
+}

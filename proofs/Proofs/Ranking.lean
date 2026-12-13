@@ -20,6 +20,13 @@ input is the only one of the four that is not disqualified *before training*; th
 failure of its latent is then explained by `Proofs/Objective.lean`
 (`minimiser_is_condition_only`, `latent_cannot_decode`), i.e. by the objective rather than the
 input.  Passing these conditions is necessary, not sufficient.
+
+**Scope warning (added when the geometry was rebound to the current code).**  The four
+contracts ranked below are the *legacy* directions.  In particular `cCrossCondition` is the
+historical dense 270x270 pitch-1 contract, **not** the current implementation, which extracts
+concentric-star patches (radii 2/4/7 px) at centres on a stride-4 lattice.  Section 4 below
+states the profile of that current contract separately; `only_cross_condition_admissible`
+must not be quoted as a statement about the current model.
 -/
 import Proofs.Geometry
 import Proofs.Normalization
@@ -60,7 +67,9 @@ noncomputable def cSpatio5x5 : ℕ × ℝ × ℕ := (surfacePoints, starPitch, 2
 /-- `spatiotomporal_3d`: dense, 8 px tokens, per-file `min_max`, 30 x 30 target. -/
 noncomputable def cSpazio3d : ℕ × ℝ × ℕ := (surfacePoints, token3d, 30)
 
-/-- `cross_condition`: dense 270 x 270 at 1 px, per-file `global_peak`, pixel-level target. -/
+/-- Legacy dense `cross_condition`: dense 270 x 270 at 1 px, per-file `global_peak`,
+pixel-level target.  Historical contract only — the current implementation is
+`cCurrentStarPatch` in section 4. -/
 noncomputable def cCrossCondition : ℕ × ℝ × ℕ := (surfacePoints, 1, 270)
 
 /-! ## 3. The verdicts -/
@@ -129,13 +138,51 @@ theorem crossCondition_passes : Passes cCrossCondition.1 cCrossCondition.2.1 cCr
     have ht : targetSide = 270 := rfl
     rw [hc, ht]
 
-/-- **The ranking, as a single theorem.**  Exactly one of the four contracts survives the three
-necessary conditions. -/
+/-- **The legacy ranking, as a single theorem.**  Exactly one of the four legacy contracts
+survives the three necessary conditions.  Scope: the current star-patch implementation is
+section 4, not `cCrossCondition`. -/
 theorem only_cross_condition_admissible :
     Passes cCrossCondition.1 cCrossCondition.2.1 cCrossCondition.2.2 ∧
       ¬ Passes cTemporal1d.1 cTemporal1d.2.1 cTemporal1d.2.2 ∧
       ¬ Passes cSpatio5x5.1 cSpatio5x5.2.1 cSpatio5x5.2.2 ∧
       ¬ Passes cSpazio3d.1 cSpazio3d.2.1 cSpazio3d.2.2 :=
   ⟨crossCondition_passes, temporal1d_fails, spatio5x5_fails, spazio3d_fails⟩
+
+/-! ## 4. The current contract: star patches on the stride-4 centre lattice
+
+The current implementation reads 25-probe concentric-star patches (radii 2/4/7 px) at centres
+forming a square lattice of pitch 4 px over the 270x270 canonical grid: 68 centres per axis,
+hence 4624 patch centres per scan.  The old `Passes` triple (surface points, pitch, target
+side) does not describe this contract — its first component counted input pixels of a whole
+scan, whereas here the per-patch contract is local — so the profile below is stated directly
+instead of forcing it through `Passes`. -/
+
+/-- Number of patch centres per scan on the 270 grid at stride 4: `68^2`. -/
+def currentPatchCentres : ℕ := 4624
+
+/-- The current contract as a tuple: (patch centres per scan, centre pitch, target side).
+The first component is a centre count, **not** a surface-point count. -/
+noncomputable def cCurrentStarPatch : ℕ × ℝ × ℕ := (currentPatchCentres, patchStride, 270)
+
+theorem currentPatchCentres_eq : currentPatchCentres = 68 * 68 := by
+  norm_num [currentPatchCentres]
+
+/-- **Profile of the current contract.**  (i) The centre pitch resolves the reference
+(10 mm) defect by the pitch criterion; (ii) it does **not** resolve the smallest (3 mm) defect
+by pitch alone — coverage there, if any, comes from ring probes; (iii) the largest defect
+(14 mm) fits one patch span; (iv) the ring radii are the configured (2, 4, 7); (v) the
+evaluation target is the fine 270 grid.  No sufficiency for downstream performance is claimed:
+these are input-geometry facts only. -/
+theorem current_star_patch_profile :
+    patchStride ≤ 2 * defectRadius
+      ∧ ¬ patchStride ≤ 2 * defectRadiusMinPx
+      ∧ defectDiameterMaxPx ≤ currentPatchSpan
+      ∧ currentStarR1 = 2 ∧ currentStarR2 = 4 ∧ currentStarR3 = 7
+      ∧ FineTarget cCurrentStarPatch.2.2 := by
+  refine ⟨by norm_num [patchStride, defectRadius],
+    by norm_num [patchStride, defectRadiusMinPx],
+    largest_defect_within_patch_span,
+    by norm_num [currentStarR1], by norm_num [currentStarR2], by norm_num [currentStarR3],
+    by rfl⟩
 
 end PECT
