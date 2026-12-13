@@ -52,7 +52,6 @@ def main():
     Cm = cond_mean[:, 0, :]  # [27,128]
     g = Cm.mean(axis=0, keepdims=True)
     ss_c_total = float(((Cm - g) ** 2).sum())
-    axes = [SENSORS, WAVEFORMS, LIFTOFFS]
     names = ["sensor", "waveform", "liftoff"]
     sub = {}
     # reshape to [3,3,3,128]
