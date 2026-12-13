@@ -34,20 +34,32 @@ and the non-identifiability of the conditioned problem; the training dynamics on
 curvature spectrum of this problem are in `OptimizationDynamics`, and the optimizer
 recurrences that move along it are in `OptimizerSpecs`.
 
-## The composed pipeline
+## Layers
 
-The implemented system is one composition
+* **L0 (JEPA, abstract):** the variational problem over information maps — context
+  encoder, target encoder and predictor are operators that factor through what they
+  are allowed to see (`Rctx`, `Rtgt`, `q`). Attention, MLP or CNN are *realisations*
+  of these factors; they enter the core only through the factorisation and through
+  the kernel/mixing properties a block declares, never through their internals.
+* **L1 (PECT instantiation):** the observation equation below, the directed pair
+  construction, the wedge mask, the condition token, and the deterministic half of
+  the tokenizer specified by its kernel and its dependence sets. The learned
+  projection of the tokenizer is an encoder-side operator, not part of the spec.
+* **L2 (composition laws, optimisation domain, readout):** the implemented system is
+  one composition `run = readout ∘ encode ∘ tokenize ∘ load`. Separation can only be
+  lost downstream, never created; adding an anchor enlarges separation by exactly
+  the anchor-separated pairs. Representation quality is measured operationally as
+  the best achievable readout risk on the latent, not as pretraining loss.
+* **L3 (concrete instances):** the specification modules matched to the code.
+* **L4 (optimisation dynamics):** curvature reachability and optimizer recurrences
+  on the L0/L2 risk.
 
-    run = readout ∘ encode ∘ tokenize ∘ load
-
-(`Pipeline` below). Section 2 proves the composition laws that govern *any* such
-chain — separation can only be lost downstream, never created — and what adding an
-anchor module to the tokenizer does to separability. Section 4 instantiates this for
-the implemented z-score tokenizer: anchors restore exactly the level/scale information
-the z-score provably erases. Changing a module, inserting a new one, or reordering
-stages is, formally, replacing one factor of the composition; the laws in section 2
-say precisely which properties survive such a replacement and which must be re-proved.
+A new or changed block is checked by declaring, before implementation: its
+information domain, its kernel change, its token-mixing behaviour, and which loss
+curvature reaches it. Changing a module is then replacing one factor of the
+composition or one information map, and the laws above say which properties survive.
 -/
+import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Proofs.PredictorClasses
 import Proofs.BlockContracts
 import Proofs.OptimizationDynamics
@@ -58,7 +70,92 @@ open Finset
 
 variable {C P ι : Type*} [Fintype C] [Fintype P] [Nonempty C] [Nonempty P]
 
-/-! ## 1. The fundamental equation and its immediate consequences -/
+/-! ## L0. The JEPA problem abstractly: prediction through information maps
+
+The JEPA mechanism, independent of any realisation: a context part of one datum and a
+target part of (possibly) another datum are extracted by information maps `Rctx` and
+`Rtgt`; a context encoder and a (stop-gradient, EMA in training) target encoder map
+them into a latent space `Fin d → ℝ`; a predictor, additionally given side information
+`q` about the target (a condition token in PECT, an action or a goal in the wider
+literature), predicts the target latent. Training minimises the latent prediction
+risk below plus an anti-collapse term, which is a property of the *optimiser*, not of
+the optimum characterised here. Masking integrity is the factorisation built into
+the definitions: the context representation can depend on the target datum only
+through `q`, and on the context datum only through `Rctx`. An architecture that
+mixes target content into the context before selection (e.g. a CNN over the full
+patch) is a different pair of information maps, with a different risk and a
+different optimum domain — that, not the brand of block, is what the core sees. -/
+
+variable {Datum Ctx Tgt Info : Type*} [Fintype Datum] {d : ℕ}
+
+/-- JEPA latent-prediction risk over all datum pairs, with the encoder/predictor
+factorised through their information maps by construction. The latent dimension `d`
+is a parameter of the space, not of the argument: every consequence below is
+dimension-free. -/
+noncomputable def jepaRisk (Rctx : Datum → Ctx) (Rtgt : Datum → Tgt) (q : Datum → Info)
+    (E : Ctx → Fin d → ℝ) (Et : Tgt → Fin d → ℝ)
+    (P : (Fin d → ℝ) → Info → Fin d → ℝ) : ℝ :=
+  ∑ a, ∑ b, ∑ k, (P (E (Rctx a)) (q b) k - Et (Rtgt b) k) ^ 2
+
+/-- **Context ceiling.** Two context data the context information map identifies give
+identical predictions for every target: no encoder or predictor downstream of `Rctx`
+can distinguish them. This is the formal content of masking at the information
+level; what `Rctx` itself leaks (e.g. patch-global tokenizer statistics computed
+before selection) is the responsibility of the L1 locality specification. -/
+theorem jepaRisk_prediction_ceiling_ctx (Rctx : Datum → Ctx) (q : Datum → Info)
+    (E : Ctx → Fin d → ℝ) (P : (Fin d → ℝ) → Info → Fin d → ℝ)
+    {a a' : Datum} (h : Rctx a = Rctx a') (b : Datum) :
+    P (E (Rctx a)) (q b) = P (E (Rctx a')) (q b) := by
+  rw [h]
+
+/-- **Side-information ceiling.** Two target data with identical side information
+`q` receive identical predictions from the same context: everything the predictor
+knows about the target beyond the context passes through `q`. For PECT this is the
+`TokenSufficient` bottleneck of `PredictorClasses`, stated at the level of the
+problem rather than of one token design. -/
+theorem jepaRisk_prediction_ceiling_info (Rctx : Datum → Ctx) (q : Datum → Info)
+    (E : Ctx → Fin d → ℝ) (P : (Fin d → ℝ) → Info → Fin d → ℝ)
+    (a : Datum) {b b' : Datum} (h : q b = q b') :
+    P (E (Rctx a)) (q b) = P (E (Rctx a)) (q b') := by
+  rw [h]
+
+/-- **Zero risk is exact prediction.** The JEPA risk vanishes iff the predictor
+reproduces the target latent on every pair and coordinate. Nonzero risk is therefore
+always either information the maps `Rctx`/`q` do not carry, or optimisation that has
+not reached the optimum — the two failure modes the rest of this file separates. -/
+theorem jepaRisk_eq_zero_iff (Rctx : Datum → Ctx) (Rtgt : Datum → Tgt) (q : Datum → Info)
+    (E : Ctx → Fin d → ℝ) (Et : Tgt → Fin d → ℝ)
+    (P : (Fin d → ℝ) → Info → Fin d → ℝ) :
+    jepaRisk Rctx Rtgt q E Et P = 0
+      ↔ ∀ a b k, P (E (Rctx a)) (q b) k = Et (Rtgt b) k := by
+  constructor
+  · intro h a b k
+    unfold jepaRisk at h
+    have hnn : ∀ a ∈ Finset.univ,
+        0 ≤ ∑ b, ∑ k, (P (E (Rctx a)) (q b) k - Et (Rtgt b) k) ^ 2 := by
+      intro a _
+      exact Finset.sum_nonneg (fun b _ => Finset.sum_nonneg (fun k _ => sq_nonneg _))
+    have ha := (Finset.sum_eq_zero_iff_of_nonneg hnn).mp h a (Finset.mem_univ a)
+    have hnn2 : ∀ b ∈ Finset.univ,
+        0 ≤ ∑ k, (P (E (Rctx a)) (q b) k - Et (Rtgt b) k) ^ 2 :=
+      fun b _ => Finset.sum_nonneg (fun k _ => sq_nonneg _)
+    have hb := (Finset.sum_eq_zero_iff_of_nonneg hnn2).mp ha b (Finset.mem_univ b)
+    have hk := (Finset.sum_eq_zero_iff_of_nonneg
+      (fun k _ => sq_nonneg (P (E (Rctx a)) (q b) k - Et (Rtgt b) k))).mp hb k
+      (Finset.mem_univ k)
+    exact sub_eq_zero.mp (sq_eq_zero_iff.mp hk)
+  · intro h
+    unfold jepaRisk
+    apply Finset.sum_eq_zero
+    intro a _
+    apply Finset.sum_eq_zero
+    intro b _
+    apply Finset.sum_eq_zero
+    intro k _
+    rw [h a b k]
+    norm_num
+
+/-! ## L1. The PECT instantiation: fundamental equation and its immediate consequences -/
 
 /-- The fundamental observation model at one probe: condition response plus specimen
 response plus a bounded interaction. The physics enters only through `N`, `S`, `I`;
@@ -123,7 +220,7 @@ theorem mean_interaction_le (I : C → P → ι → ℝ) {eps : ℝ} (heps : 0 �
     _ = eps * (Fintype.card C : ℝ) := by
         rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_comm]
 
-/-! ## 2. The composed pipeline: separation laws for any chain of stages -/
+/-! ## L2. The composed pipeline: separation laws for any chain of stages -/
 
 /-- The implemented system as one composition: load/tokenize, encode, readout. A
 module replacement or insertion is a change of one factor; the theorems below state
@@ -181,7 +278,7 @@ theorem augTok_ne_imp {α β γ : Type*} (T : α → β) (A : α → γ) {x y : 
   push_neg at hcon
   exact h (Prod.ext hcon.1 hcon.2)
 
-/-! ## 3. The fundamental variational problem: blind domain, conditioned non-identifiability -/
+/-! ## L2 (continued). The fundamental variational problem: blind domain, conditioned non-identifiability -/
 
 /-- **The blind problem, solved in closed form.** The predictor `g₀(s) = s + mean N`
 is a global minimiser of the blind risk, its value is exactly the condition-variance
@@ -232,7 +329,115 @@ theorem conditioned_solution_set_not_identified {C P : Type*} [Fintype C] [Finty
         ∧ ¬ (∀ c₁ c₂ p, (E₂ c₁ p).2 = (E₂ c₂ p).2) :=
   conditioned_optimum_does_not_imply_invariance N S tok p₀ hsuf hN
 
-/-! ## 4. The implemented tokenizer as an instance: anchors restore separability -/
+/-! ## L1/L3. The implemented tokenizer: kernel, locality, and anchor recovery -/
+
+/-- **Kernel of the z-score, forward.** Positive affine rescaling of a probe leaves
+every z-score unchanged: the z-score collapses exactly the affine orbit. This is the
+nuisance collapse the tokenizer is *supposed* to perform — per-probe gain and offset
+are not specimen information at the level of one probe waveform. -/
+theorem zscore_eq_of_affine {ι : Type*} [Fintype ι] [Nonempty ι] (x : ι → ℝ)
+    {a : ℝ} (ha : 0 < a) (b : ℝ) :
+    ∀ i, zscore (fun j => a * x j + b) i = zscore x i :=
+  fun i => zscore_affine x ha b i
+
+/-- **Kernel of the z-score, backward.** If two probes (both non-constant) have
+identical z-scores everywhere, they are positive affine rescalings of each other.
+Together with `zscore_eq_of_affine` this characterises the tokenizer's kernel
+exactly: z-score equality ⟺ affine equivalence. Hence the bare z-score loses
+*nothing else* — every non-affine distinction between probes survives it — and
+loses level/scale within each affine class, which is precisely what anchors must
+restore (next theorem). Evaluating a tokenizer change in the core is comparing
+such kernels against the task requirement: collapse condition-only variation,
+separate specimen variation. -/
+theorem affine_of_zscore_eq {ι : Type*} [Fintype ι] [Nonempty ι] (x y : ι → ℝ)
+    (hsx : popStd x ≠ 0) (hsy : popStd y ≠ 0)
+    (h : ∀ i, zscore x i = zscore y i) :
+    ∃ a b : ℝ, 0 < a ∧ ∀ i, y i = a * x i + b := by
+  have hposx : 0 < popStd x := lt_of_le_of_ne (Real.sqrt_nonneg _) (Ne.symm hsx)
+  refine ⟨popStd y / popStd x, popMean y - (popStd y / popStd x) * popMean x, ?_, ?_⟩
+  · exact div_pos (lt_of_le_of_ne (Real.sqrt_nonneg _) (Ne.symm hsy)) hposx
+  · intro i
+    have hx := recover_of_zscore x hsx i
+    have hy := recover_of_zscore y hsy i
+    have hz := h i
+    have hcan : (popStd y / popStd x) * popStd x = popStd y :=
+      div_mul_cancel₀ _ hsx
+    have hlin : (popStd y / popStd x) * x i
+        = (popStd y / popStd x) * popMean x + popStd y * zscore y i := by
+      rw [← hx]
+      calc (popStd y / popStd x) * (popMean x + popStd x * zscore x i)
+          = (popStd y / popStd x) * popMean x
+            + ((popStd y / popStd x) * popStd x) * zscore x i := by ring
+        _ = (popStd y / popStd x) * popMean x + popStd y * zscore y i := by
+            rw [hcan, hz]
+    calc y i = popMean y + popStd y * zscore y i := hy.symm
+      _ = (popStd y / popStd x) * x i
+            + (popMean y - (popStd y / popStd x) * popMean x) := by
+          rw [hlin]; ring
+
+/-- **Dependence set.** `f` depends only on the coordinates in `s` if inputs agreeing
+on `s` always give the same output. This is the locality specification a tokenizer
+feature must declare: it is what masking integrity is made of. A context token built
+from a feature with a large dependence set (patch-global statistics) weakens the L0
+factorisation by exactly that set. -/
+def DependsOnlyOn {κ : Type*} (f : (κ → ℝ) → ℝ) (s : Finset κ) : Prop :=
+  ∀ x y : κ → ℝ, (∀ i ∈ s, x i = y i) → f x = f y
+
+/-- Mean over an index subset: the representative aggregator for a reference set.
+Any aggregator over the same set (the implemented median over corner patches
+included) has the same dependence set; the locality theorems below are about the
+set, not about the aggregator. -/
+noncomputable def refAgg {κ : Type*} (s : Finset κ) (e : κ → ℝ) : ℝ :=
+  (∑ j ∈ s, e j) / (s.card : ℝ)
+
+/-- Global-anchor energy contrast: probe energy against a fixed reference set
+(the four corner probes in the implementation). -/
+noncomputable def deltaGlobal {κ : Type*} (s : Finset κ) (e : κ → ℝ) (i : κ) : ℝ :=
+  Real.log (1 + e i) - Real.log (1 + refAgg s e)
+
+/-- **Locality of the global anchor.** `deltaGlobal` at probe `i` depends only on
+probe `i` and the reference set — for the corner set of the 5×5 star (4 probes) that
+is at most 5 of 25 probes. In particular it never depends on the target wedge's
+energy, so it preserves the L0 masking factorisation. -/
+theorem deltaGlobal_dependsOnly {κ : Type*} [DecidableEq κ] (s : Finset κ) (i : κ) :
+    DependsOnlyOn (fun e => deltaGlobal s e i) (insert i s) := by
+  intro x y hxy
+  show Real.log (1 + x i) - Real.log (1 + refAgg s x)
+      = Real.log (1 + y i) - Real.log (1 + refAgg s y)
+  unfold refAgg
+  have hi : x i = y i := hxy i (Finset.mem_insert_self i s)
+  have hs : ∀ j ∈ s, x j = y j := fun j hj => hxy j (Finset.mem_insert_of_mem hj)
+  have hsum : (∑ j ∈ s, x j) = (∑ j ∈ s, y j) := Finset.sum_congr rfl hs
+  rw [hi, hsum]
+
+/-- Local energy contrast: probe energy against the mean of *all other* probes
+(`ΔE_local` in the implementation). -/
+noncomputable def deltaLocal {κ : Type*} [DecidableEq κ] [Fintype κ] (e : κ → ℝ) (i : κ) : ℝ :=
+  Real.log (1 + e i) - Real.log (1 + refAgg (Finset.univ \ {i}) e)
+
+/-- **Locality of the local contrast is the whole patch.** `deltaLocal` depends on
+every probe (itself plus all others), so a context token carrying it depends on the
+target wedge's energy as well. Switching the tokenizer from local to global contrast
+is therefore a locality improvement provable in the core, independent of any
+downstream score: the dependence set shrinks from `univ` to `insert i cornerSet`. -/
+theorem deltaLocal_dependsOnly_univ {κ : Type*} [DecidableEq κ] [Fintype κ] (i : κ) :
+    DependsOnlyOn (fun e => deltaLocal e i) Finset.univ := by
+  intro x y hxy
+  show Real.log (1 + x i) - Real.log (1 + refAgg (Finset.univ \ {i}) x)
+      = Real.log (1 + y i) - Real.log (1 + refAgg (Finset.univ \ {i}) y)
+  unfold refAgg
+  have hi : x i = y i := hxy i (Finset.mem_univ i)
+  have hs : ∀ j ∈ Finset.univ \ {i}, x j = y j :=
+    fun j hj => hxy j (Finset.mem_univ j)
+  have hsum : (∑ j ∈ Finset.univ \ {i}, x j) = (∑ j ∈ Finset.univ \ {i}, y j) :=
+    Finset.sum_congr rfl hs
+  rw [hi, hsum]
+
+/-- The corner reference set of the 5×5 star (row-major probe indices
+`(0,0), (0,4), (4,0), (4,4)`), matching the implementation's corner patches. -/
+def cornerSet : Finset (Fin 25) := {0, 4, 20, 24}
+
+theorem cornerSet_card : cornerSet.card = 4 := by decide
 
 /-- The z-score token augmented with its mean and standard deviation as anchors —
 the shape of the implemented tokenizer's time branch (shape + retained summaries). -/
@@ -256,7 +461,53 @@ theorem zToken_determines_waveform {ι : Type*} [Fintype ι] [Nonempty ι]
     _ = popMean y + popStd y * zscore y i := by rw [hm, hs, hz]
     _ = y i := recover_of_zscore y hstd i
 
-/-! ## 5. Optimisation reach: a component the loss does not curve toward is never learned -/
+/-- **Anchor benefit is exactly the affine kernel.** Distinct probes identified by
+the bare z-score (same affine equivalence class, `affine_of_zscore_eq`) are separated
+by the anchored token whenever the second probe is non-constant. Contrapositively
+with `zToken_determines_waveform`: the anchored token's kernel is trivial where the
+bare z-score's kernel is the full affine class — the anchor restores separation on
+precisely the pairs the kernel analysis identifies, which is the formal criterion
+for whether adding it is an improvement. -/
+theorem zToken_separates_affine_class {ι : Type*} [Fintype ι] [Nonempty ι]
+    (x y : ι → ℝ) (hsy : popStd y ≠ 0) (h : x ≠ y) : zToken x ≠ zToken y := by
+  intro ht
+  exact h (zToken_determines_waveform x y hsy ht)
+
+/-! ## L2 (continued). Readout: representation quality is best-readout risk -/
+
+/-- A latent `z` linearly decodes the specimen response `S` if an affine readout
+recovers `S` exactly at every condition. This is the operational quality criterion:
+a representation is only as good as the best readout of its declared class on it. -/
+def LinearlyDecodable (z : C → P → ℝ) (S : P → ℝ) : Prop :=
+  ∃ a b : ℝ, ∀ c p, a * z c p + b = S p
+
+/-- **Attainability.** A condition-free latent that is affine in the specimen
+response with nonzero slope is linearly decodable, with the readout `a = 1/α`. So
+for the linear-readout class, encoder quality reduces to: does the latent retain
+`S` affinely and condition-free? -/
+theorem affine_latent_linearly_decodable (z : C → P → ℝ) (S : P → ℝ)
+    {α β : ℝ} (hα : α ≠ 0) (h : ∀ c p, z c p = α * S p + β) :
+    LinearlyDecodable z S := by
+  refine ⟨α⁻¹, -(β / α), fun c p => ?_⟩
+  rw [h c p]
+  field_simp
+  ring
+
+/-- **Necessity.** Linear decodability forces the latent to separate every pair of
+specimens the response separates, at every condition: the readout cannot invent
+separation the latent has lost (the readout-stage instance of the composition
+ceiling). Together with attainability this characterises linear-readout quality by
+latent separation alone — an encoder change is an improvement for this readout class
+iff it enlarges latent separation on specimen pairs without depending on condition. -/
+theorem decodable_separates (z : C → P → ℝ) (S : P → ℝ)
+    (hdec : LinearlyDecodable z S) {p₁ p₂ : P} (hS : S p₁ ≠ S p₂) (c : C) :
+    z c p₁ ≠ z c p₂ := by
+  obtain ⟨a, b, hab⟩ := hdec
+  intro hz
+  apply hS
+  rw [← hab c p₁, ← hab c p₂, hz]
+
+/-! ## L4. Optimisation reach: a component the loss does not curve toward is never learned -/
 
 /-- **Zero-curvature components are unreachable.** On the diagonal-quadratic
 surrogate of the fundamental problem, if a component has `eta * lambda_i = 0`

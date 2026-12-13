@@ -23,6 +23,17 @@ import Proofs
 #print axioms PECT.conditioned_solution_set_not_identified
 #print axioms PECT.zToken_determines_waveform
 #print axioms PECT.zero_curvature_never_learns
+#print axioms PECT.jepaRisk_prediction_ceiling_ctx
+#print axioms PECT.jepaRisk_prediction_ceiling_info
+#print axioms PECT.jepaRisk_eq_zero_iff
+#print axioms PECT.zscore_eq_of_affine
+#print axioms PECT.affine_of_zscore_eq
+#print axioms PECT.deltaGlobal_dependsOnly
+#print axioms PECT.deltaLocal_dependsOnly_univ
+#print axioms PECT.cornerSet_card
+#print axioms PECT.zToken_separates_affine_class
+#print axioms PECT.affine_latent_linearly_decodable
+#print axioms PECT.decodable_separates
 #print axioms PECT.samplesPerScan_eq
 #print axioms PECT.exists_pixel_outside_defect
 #print axioms PECT.no_condition_only_gt

@@ -105,6 +105,18 @@ ENFORCED_THEOREMS = (
     "conditioned_solution_set_not_identified",
     "zToken_determines_waveform",
     "zero_curvature_never_learns",
+    # L0 JEPA problem on information maps + L1 tokenizer kernel/locality + readout.
+    "jepaRisk_prediction_ceiling_ctx",
+    "jepaRisk_prediction_ceiling_info",
+    "jepaRisk_eq_zero_iff",
+    "zscore_eq_of_affine",
+    "affine_of_zscore_eq",
+    "deltaGlobal_dependsOnly",
+    "deltaLocal_dependsOnly_univ",
+    "cornerSet_card",
+    "zToken_separates_affine_class",
+    "affine_latent_linearly_decodable",
+    "decodable_separates",
 )
 
 
@@ -243,6 +255,15 @@ class TestPopulationZScoreContract(unittest.TestCase):
             atol=1e-5,
         )
 
+    def test_nonaffine_pair_is_separated_by_zscore(self):
+        # `affine_of_zscore_eq` (backward kernel): a non-affine pair (here y = x^2
+        # elementwise on a shifted probe) must not share the same z-score.
+        y = self.x.copy()
+        y[1] = (self.x[1] - 3.0) ** 2
+        before = normalize_waveforms(self.x, "zscore")[1]
+        after = normalize_waveforms(y, "zscore")[1]
+        self.assertFalse(np.allclose(before, after, atol=1e-5))
+
     def test_probe_amplitude_is_erased_by_zscore(self):
         # Doubling one probe's gain (a = 2, b = 0) must vanish under zscore, unlike
         # file_peak (TestPerScanDivisorLosesAmplitude.test_file_peak_preserves_probe_amplitude).
@@ -253,6 +274,39 @@ class TestPopulationZScoreContract(unittest.TestCase):
             normalize_waveforms(self.x, "zscore")[1],
             atol=1e-5,
         )
+
+
+class TestTokenizerLocalityContract(unittest.TestCase):
+    """`deltaGlobal_dependsOnly` / `deltaLocal_dependsOnly_univ`: the global-anchor
+    contrast at probe i depends only on probe i and the corner reference set, while
+    the local contrast depends on every other probe (masking integrity)."""
+
+    CORNERS = [0, 4, 20, 24]
+
+    @staticmethod
+    def delta_global(e, i):
+        return np.log1p(e[i]) - np.log1p(np.mean([e[j] for j in TestTokenizerLocalityContract.CORNERS]))
+
+    @staticmethod
+    def delta_local(e, i):
+        others = [e[j] for j in range(25) if j != i]
+        return np.log1p(e[i]) - np.log1p(np.mean(others))
+
+    def setUp(self):
+        rng = np.random.RandomState(3)
+        self.e = rng.rand(25) + 0.1
+
+    def test_global_anchor_ignores_noncorner_changes(self):
+        e2 = self.e.copy()
+        e2[7] *= 5.0  # neither probe 3 nor a corner
+        self.assertAlmostEqual(
+            self.delta_global(self.e, 3), self.delta_global(e2, 3), places=12)
+
+    def test_local_contrast_reacts_to_other_probes(self):
+        e2 = self.e.copy()
+        e2[7] *= 5.0
+        self.assertNotAlmostEqual(
+            self.delta_local(self.e, 3), self.delta_local(e2, 3), places=6)
 
 
 class TestFoundationBlindDomain(unittest.TestCase):
