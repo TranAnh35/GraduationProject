@@ -47,6 +47,7 @@ import Proofs
 #print axioms PECT.rectangle_residual_eq
 #print axioms PECT.rectLoss_eq_zero_iff_additive
 #print axioms PECT.rectangle_zero_predicts_unseen_combo
+#print axioms PECT.pairwise_rectangle_closure_additive
 #print axioms PECT.samplesPerScan_eq
 #print axioms PECT.exists_pixel_outside_defect
 #print axioms PECT.no_condition_only_gt

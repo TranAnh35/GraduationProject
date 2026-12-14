@@ -130,6 +130,7 @@ ENFORCED_THEOREMS = (
     "rectangle_residual_eq",
     "rectLoss_eq_zero_iff_additive",
     "rectangle_zero_predicts_unseen_combo",
+    "pairwise_rectangle_closure_additive",
 )
 
 

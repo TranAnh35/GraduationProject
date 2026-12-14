@@ -376,6 +376,51 @@ theorem rectangle_zero_predicts_unseen_combo (z : C → P → ℝ)
     z c₂ p₂ = z c₁ p₂ + z c₂ p₁ - z c₁ p₁ := by
   linarith [h c₁ c₂ p₁ p₂]
 
+/-- **Pairwise rectangle closure over four factors implies additive decomposition.**
+Index a scan by four factors — lift-off `L`, waveform `W`, sensor `Se`, specimen
+`P` — and let `z` be a scalar latent per cell. An *elementary pair* changes exactly
+one factor and anchors the other three; a *rectangle* over two factors (the other
+two anchored) has residual `z-hi-hj+...` as below. If every pairwise rectangle
+closes, the latent decomposes into a sum of four single-factor terms (reference-
+corner construction). This is the four-factor form of
+`rectLoss_eq_zero_iff_additive`: the rectangle loss over factor pairs is the
+training signal whose zero set is exactly the latents that compose across factors,
+which is what unseen *combinations* of factor levels require. Elementary-pair
+prediction alone does not impose this closure — each elementary pair can be fitted
+by a predictor that compensates per anchored context — so the rectangle term is
+not redundant even when training pairs are elementary. -/
+theorem pairwise_rectangle_closure_additive {L W Se Pp : Type*}
+    [Nonempty L] [Nonempty W] [Nonempty Se] [Nonempty Pp] (z : L → W → Se → Pp → ℝ)
+    (hLW : ∀ (l l' : L) (w w' : W) (s : Se) (p : Pp),
+      z l w s p - z l' w s p - z l w' s p + z l' w' s p = 0)
+    (hLS : ∀ (l l' : L) (w : W) (s s' : Se) (p : Pp),
+      z l w s p - z l' w s p - z l w s' p + z l' w s' p = 0)
+    (hLP : ∀ (l l' : L) (w : W) (s : Se) (p p' : Pp),
+      z l w s p - z l' w s p - z l w s p' + z l' w s p' = 0)
+    (hWS : ∀ (l : L) (w w' : W) (s s' : Se) (p : Pp),
+      z l w s p - z l w' s p - z l w s' p + z l w' s' p = 0)
+    (hWP : ∀ (l : L) (w w' : W) (s : Se) (p p' : Pp),
+      z l w s p - z l w' s p - z l w s p' + z l w' s p' = 0)
+    (hSP : ∀ (l : L) (w : W) (s s' : Se) (p p' : Pp),
+      z l w s p - z l w s' p - z l w s p' + z l w s' p' = 0) :
+    ∃ A : L → ℝ, ∃ B : W → ℝ, ∃ Cc : Se → ℝ, ∃ D : Pp → ℝ,
+      ∀ l w s p, z l w s p = A l + B w + Cc s + D p := by
+  obtain ⟨l₀⟩ := ‹Nonempty L›
+  obtain ⟨w₀⟩ := ‹Nonempty W›
+  obtain ⟨s₀⟩ := ‹Nonempty Se›
+  obtain ⟨p₀⟩ := ‹Nonempty Pp›
+  refine ⟨fun l => z l w₀ s₀ p₀,
+    fun w => z l₀ w s₀ p₀ - z l₀ w₀ s₀ p₀,
+    fun s => z l₀ w₀ s p₀ - z l₀ w₀ s₀ p₀,
+    fun p => z l₀ w₀ s₀ p - z l₀ w₀ s₀ p₀, fun l w s p => ?_⟩
+  have e1 := hLW l l₀ w w₀ s p
+  have e2 := hLS l l₀ w₀ s s₀ p
+  have e3 := hLP l l₀ w₀ s₀ p p₀
+  have e4 := hWS l₀ w w₀ s s₀ p
+  have e5 := hWP l₀ w w₀ s₀ p p₀
+  have e6 := hSP l₀ w₀ s s₀ p p₀
+  linarith
+
 /-- **Factorial mean decomposition.** Averaging the observation over all conditions
 isolates the specimen component plus the mean condition response plus the mean
 interaction. With `eps` small this is the identification formula of the factorial

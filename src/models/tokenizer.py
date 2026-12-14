@@ -118,7 +118,7 @@ class DualDomainTokenizer(nn.Module):
             self.freq_sub_norm = nn.LayerNorm(self.freq_dim)
             self.time_proj = nn.Linear(self.temporal_samples, self.rtf_time_dim)
             self.freq_proj = nn.Linear(self.num_harmonics * 5 + 2, self.freq_dim)
-        elif self.tokenizer_arch in ("linear", "linear_rel"):
+        elif self.tokenizer_arch in ("linear", "linear_rel", "linear_bgres"):
             self.conv_k3 = None
             self.conv_k7 = None
             self.conv_k15 = None
@@ -128,7 +128,7 @@ class DualDomainTokenizer(nn.Module):
             # 1. Time branch: x_norm [C] + t_peak + V_pp + energy + Delta E_local
             #    + |Delta E_local| (+ Delta E_global); linear_rel replaces the two
             #    absolute anchors by three relative ones (C+6).
-            _anchor_n = 6 if self.tokenizer_arch == "linear_rel" else 5
+            _anchor_n = 6 if self.tokenizer_arch in ("linear_rel", "linear_bgres") else 5
             time_input_dim = self.temporal_samples + _anchor_n + int(self.global_bg_energy_anchor)
 
             # 2. Spectral branch: phase [K] + log-mag [K] + phase_gated [K] + centroid + spread
@@ -343,6 +343,18 @@ class DualDomainTokenizer(nn.Module):
         mean_t = x_flat.mean(dim=-1, keepdim=True)
         std_t = x_flat.std(dim=-1, keepdim=True, correction=0) + 1e-6          # [B, 25, 1]
         x_norm = (x_flat - mean_t) / std_t
+        x_for_aligned = x_flat
+        if self.tokenizer_arch == "linear_bgres":
+            # Shape in the common-reference frame: residual against the same-scan
+            # background waveform, scaled by its peak-to-peak. Invariant to any
+            # common additive shift of probe and reference.
+            if ref_patch is not None:
+                bg_wave0 = torch.median(ref_patch.reshape(B, -1, C).float(), dim=1, keepdim=True).values
+            else:
+                bg_wave0 = torch.median(x_flat.float(), dim=1, keepdim=True).values
+            bg_ptp0 = (bg_wave0.amax(dim=-1, keepdim=True) - bg_wave0.amin(dim=-1, keepdim=True)).clamp_min(1e-6)
+            x_norm = (x_flat.float() - bg_wave0) / bg_ptp0
+            x_for_aligned = x_flat.float() - bg_wave0
 
         # --- 1. Patch-consistent polarity alignment -------------------------
         # The dominant peak of the center probe defines the sign for the whole
@@ -352,7 +364,7 @@ class DualDomainTokenizer(nn.Module):
         val_p0 = torch.gather(x_norm[:, 0:1, :], -1, idx_p0)
         sign_patch = torch.where(val_p0 >= 0, torch.ones_like(val_p0), -torch.ones_like(val_p0))
         x_norm = x_norm * sign_patch
-        x_aligned = x_flat * sign_patch
+        x_aligned = x_for_aligned * sign_patch
 
         # --- 2. Transient anchors and spatial energy contrast ----------------
         t_peak = torch.argmax(torch.abs(x_norm), dim=-1, keepdim=True).float() / float(C)
@@ -366,7 +378,7 @@ class DualDomainTokenizer(nn.Module):
         rel_energy = torch.log1p(e_probe) - torch.log1p(e_context)  # [B, 25, 1]
 
         time_feats = [x_norm, t_peak, v_pp, energy_t, rel_energy, torch.abs(rel_energy)]
-        if self.tokenizer_arch == "linear_rel":
+        if self.tokenizer_arch in ("linear_rel", "linear_bgres"):
             # Common-reference anchors: level/scale of each probe relative to the
             # same-scan background reference waveform (median of the reference
             # patch, falling back to the patch median). Invariant to a common
