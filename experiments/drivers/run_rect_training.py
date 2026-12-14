@@ -20,7 +20,6 @@ Then evaluate with run_restart_eval.py --tokenizer_arch linear_bgres.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 from pathlib import Path
