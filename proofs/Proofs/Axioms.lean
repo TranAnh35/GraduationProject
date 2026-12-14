@@ -48,6 +48,11 @@ import Proofs
 #print axioms PECT.rectLoss_eq_zero_iff_additive
 #print axioms PECT.rectangle_zero_predicts_unseen_combo
 #print axioms PECT.pairwise_rectangle_closure_additive
+#print axioms PECT.cell_diff_close
+#print axioms PECT.specimen_changing_floor
+#print axioms PECT.rectSum_eq_zero_iff
+#print axioms PECT.rectSum_eq_zero_of_additive2
+#print axioms PECT.rectLoss4_eq_zero_iff_additive
 #print axioms PECT.samplesPerScan_eq
 #print axioms PECT.exists_pixel_outside_defect
 #print axioms PECT.no_condition_only_gt

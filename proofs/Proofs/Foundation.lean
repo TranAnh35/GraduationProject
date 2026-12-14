@@ -421,6 +421,366 @@ theorem pairwise_rectangle_closure_additive {L W Se Pp : Type*}
   have e6 := hSP l₀ w₀ s s₀ p p₀
   linarith
 
+/-! ### Four-factor cells: pairs may change 1, 2 or 3 factors (at least one anchors)
+
+Index a scan by four factors — lift-off `L`, waveform `W`, sensor `Se`, specimen
+`P` — so the full corpus is the `3×3×3×3` factorial. A training pair may differ in
+1, 2 or 3 of the four factors; differing in all four is excluded precisely so that
+at least one factor anchors the pair. The specimen-anchored pairs of the current
+implementation are the sub-family where `P` is the (only) anchor and the three
+condition factors vary freely. -/
+
+/-- Four-factor observation model at one probe: one main effect per factor plus a
+bounded interaction. Bundling `(L,W,Se)` into the condition `C` recovers `fundObs`. -/
+noncomputable def obs4 {L W Se Pp ι : Type*} (A : L → ι → ℝ) (B : W → ι → ℝ)
+    (Cc : Se → ι → ℝ) (D : Pp → ι → ℝ) (I : L → W → Se → Pp → ι → ℝ)
+    (l : L) (w : W) (s : Se) (p : Pp) (i : ι) : ℝ :=
+  A l i + B w i + Cc s i + D p i + I l w s p i
+
+/-- Bounded four-factor interaction. -/
+def BoundedInteraction4 {L W Se Pp ι : Type*} (I : L → W → Se → Pp → ι → ℝ) (eps : ℝ) : Prop :=
+  ∀ l w s p i, |I l w s p i| ≤ eps
+
+/-- **Any pair difference is identified up to `2·eps`, regardless of Hamming distance.**
+For two cells differing in any subset of factors (1, 2 or 3), the observed
+difference equals the sum of the changed factors' main-effect differences plus an
+interaction difference bounded by `2·eps`. The proof is the generic additive-plus-
+interaction algebra; the anchor structure only enters through which main effects
+cancel. -/
+theorem cell_diff_close {L W Se Pp ι : Type*} (A : L → ι → ℝ) (B : W → ι → ℝ)
+    (Cc : Se → ι → ℝ) (D : Pp → ι → ℝ) (I : L → W → Se → Pp → ι → ℝ)
+    {eps : ℝ} (hI : BoundedInteraction4 I eps)
+    (l₁ l₂ : L) (w₁ w₂ : W) (s₁ s₂ : Se) (p₁ p₂ : Pp) (i : ι) :
+    |(obs4 A B Cc D I l₂ w₂ s₂ p₂ i - obs4 A B Cc D I l₁ w₁ s₁ p₁ i)
+      - ((A l₂ i - A l₁ i) + (B w₂ i - B w₁ i) + (Cc s₂ i - Cc s₁ i) + (D p₂ i - D p₁ i))|
+      ≤ 2 * eps := by
+  have h1 := hI l₂ w₂ s₂ p₂ i
+  have h2 := hI l₁ w₁ s₁ p₁ i
+  have heq : (obs4 A B Cc D I l₂ w₂ s₂ p₂ i - obs4 A B Cc D I l₁ w₁ s₁ p₁ i)
+        - ((A l₂ i - A l₁ i) + (B w₂ i - B w₁ i) + (Cc s₂ i - Cc s₁ i) + (D p₂ i - D p₁ i))
+      = I l₂ w₂ s₂ p₂ i - I l₁ w₁ s₁ p₁ i := by
+    unfold obs4
+    ring
+  rw [heq]
+  calc |I l₂ w₂ s₂ p₂ i - I l₁ w₁ s₁ p₁ i| ≤ |I l₂ w₂ s₂ p₂ i| + |I l₁ w₁ s₁ p₁ i| := abs_sub _ _
+    _ ≤ eps + eps := add_le_add h1 h2
+    _ = 2 * eps := by ring
+
+/-- **Specimen-changing pairs have the specimen floor, any anchor structure.**
+Fix the three condition factors; a prediction that does not depend on the target
+specimen pays the specimen variance at that condition. This is
+`cross_specimen_floor` instantiated on the bundled condition, stated for the
+four-factor notation used by the pair design: pairs that change specimen (with
+any of lift-off/waveform/sensor anchored) cannot be used as plain prediction
+pairs without this irreducible term. -/
+theorem specimen_changing_floor {L W Se Pp ι : Type*} [Fintype L] [Fintype W] [Fintype Se]
+    [Nonempty L] [Nonempty W] [Nonempty Se] [Fintype Pp] [Nonempty Pp]
+    (A : L → ι → ℝ) (B : W → ι → ℝ) (Cc : Se → ι → ℝ) (D : Pp → ι → ℝ)
+    (l : L) (w : W) (s : Se) (i : ι) (ŷ : ℝ) :
+    (∑ p, (D p i - meanS (fun p => D p i)) ^ 2)
+      ≤ ∑ p, (ŷ - ((A l i + B w i + Cc s i) + D p i)) ^ 2 :=
+  cross_specimen_floor (fun (_ : L × W × Se) j => A l j + B w j + Cc s j) D ⟨l, w, s⟩ i ŷ
+
+/-- Rectangle sum over a two-factor latent table: squared third differences over
+all level pairs. This is the loss atom for one factor pair at fixed values of the
+remaining factors. -/
+noncomputable def rectSum {α β : Type*} [Fintype α] [Fintype β] (z : α → β → ℝ) : ℝ :=
+  ∑ a, ∑ a', ∑ b, ∑ b', (z a b - z a' b - z a b' + z a' b') ^ 2
+
+theorem rectSum_nonneg {α β : Type*} [Fintype α] [Fintype β] (z : α → β → ℝ) :
+    0 ≤ rectSum z := by
+  unfold rectSum
+  exact Finset.sum_nonneg (fun a _ => Finset.sum_nonneg (fun a' _ =>
+    Finset.sum_nonneg (fun b _ => Finset.sum_nonneg (fun b' _ => sq_nonneg _))))
+
+theorem rectSum_eq_zero_iff {α β : Type*} [Fintype α] [Fintype β] (z : α → β → ℝ) :
+    rectSum z = 0 ↔ ∀ a a' b b', z a b - z a' b - z a b' + z a' b' = 0 := by
+  constructor
+  · intro h a a' b b'
+    unfold rectSum at h
+    have hnn : ∀ a ∈ Finset.univ, 0 ≤ ∑ a', ∑ b, ∑ b',
+        (z a b - z a' b - z a b' + z a' b') ^ 2 := by
+      intro a _
+      exact Finset.sum_nonneg (fun a' _ => Finset.sum_nonneg (fun b _ =>
+        Finset.sum_nonneg (fun b' _ => sq_nonneg _)))
+    have h1 := (Finset.sum_eq_zero_iff_of_nonneg hnn).mp h a (Finset.mem_univ a)
+    have hnn2 : ∀ a' ∈ Finset.univ, 0 ≤ ∑ b, ∑ b',
+        (z a b - z a' b - z a b' + z a' b') ^ 2 :=
+      fun a' _ => Finset.sum_nonneg (fun b _ =>
+        Finset.sum_nonneg (fun b' _ => sq_nonneg _))
+    have h2 := (Finset.sum_eq_zero_iff_of_nonneg hnn2).mp h1 a' (Finset.mem_univ a')
+    have hnn3 : ∀ b ∈ Finset.univ, 0 ≤ ∑ b',
+        (z a b - z a' b - z a b' + z a' b') ^ 2 :=
+      fun b _ => Finset.sum_nonneg (fun b' _ => sq_nonneg _)
+    have h3 := (Finset.sum_eq_zero_iff_of_nonneg hnn3).mp h2 b (Finset.mem_univ b)
+    have h4 := (Finset.sum_eq_zero_iff_of_nonneg
+      (fun b' _ => sq_nonneg (z a b - z a' b - z a b' + z a' b'))).mp h3 b'
+      (Finset.mem_univ b')
+    exact sq_eq_zero_iff.mp h4
+  · intro h
+    unfold rectSum
+    apply Finset.sum_eq_zero
+    intro a _
+    apply Finset.sum_eq_zero
+    intro a' _
+    apply Finset.sum_eq_zero
+    intro b _
+    apply Finset.sum_eq_zero
+    intro b' _
+    rw [h a a' b b']
+    norm_num
+
+/-- **Four-factor rectangle loss (the alternating-anchor training term).** Sum over
+all six factor pairs of squared third differences at every fixed level of the
+remaining two factors. Combined training objective proposed for the alternating-
+anchor design:
+
+    L = L_pred(specimen-anchored pairs) + λ · rectLoss4(z) + anti-collapse terms
+
+The prediction term is nonsensical on specimen-changing pairs
+(`specimen_changing_floor`); those pairs enter training through `rectLoss4`,
+whose edges are exactly the elementary (single-factor-change) pairs and whose
+diagonals are two-factor changes. Three-factor changes need no separate term:
+their latent difference telescopes into elementary edge differences along any
+path, and rectangle closure along the path is exactly the additive decomposition. -/
+noncomputable def rectLoss4 {L W Se Pp : Type*} [Fintype L] [Fintype W] [Fintype Se]
+    [Fintype Pp] (z : L → W → Se → Pp → ℝ) : ℝ :=
+  (∑ s, ∑ p, rectSum (fun l w => z l w s p))
+    + (∑ w, ∑ p, rectSum (fun l s => z l w s p))
+    + (∑ w, ∑ s, rectSum (fun l p => z l w s p))
+    + (∑ l, ∑ p, rectSum (fun w s => z l w s p))
+    + (∑ l, ∑ s, rectSum (fun w p => z l w s p))
+    + (∑ l, ∑ w, rectSum (fun s p => z l w s p))
+
+/-- An additive two-factor table has zero rectangle sum. -/
+theorem rectSum_eq_zero_of_additive2 {α β : Type*} [Fintype α] [Fintype β]
+    (u : α → ℝ) (v : β → ℝ) (w : α → β → ℝ) (hw : ∀ a b, w a b = u a + v b) :
+    rectSum w = 0 := by
+  rw [rectSum_eq_zero_iff]
+  intro a a' b b'
+  rw [hw, hw, hw, hw]
+  ring
+
+/-- **Zero four-factor rectangle loss ⟺ additive latent.** The zero set of the
+alternating-anchor training term is exactly the latents decomposing into four
+single-factor contributions. This is the formal value of the term: it is the
+unique (up to the anti-collapse companion) pressure that forces compositional
+structure across all factor pairs simultaneously, which neither pair type alone
+imposes. -/
+theorem rectLoss4_eq_zero_iff_additive {L W Se Pp : Type*}
+    [Fintype L] [Fintype W] [Fintype Se] [Fintype Pp]
+    [Nonempty L] [Nonempty W] [Nonempty Se] [Nonempty Pp]
+    (z : L → W → Se → Pp → ℝ) :
+    rectLoss4 z = 0 ↔ ∃ A : L → ℝ, ∃ B : W → ℝ, ∃ Cc : Se → ℝ, ∃ D : Pp → ℝ,
+      ∀ l w s p, z l w s p = A l + B w + Cc s + D p := by
+  constructor
+  · intro h
+    unfold rectLoss4 at h
+    have t1 : (∑ s, ∑ p, rectSum (fun l w => z l w s p)) = 0 := by
+      have n1 : 0 ≤ ∑ s, ∑ p, rectSum (fun l w => z l w s p) :=
+        Finset.sum_nonneg (fun s _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n2 : 0 ≤ ∑ w, ∑ p, rectSum (fun l s => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n3 : 0 ≤ ∑ w, ∑ s, rectSum (fun l p => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n4 : 0 ≤ ∑ l, ∑ p, rectSum (fun w s => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n5 : 0 ≤ ∑ l, ∑ s, rectSum (fun w p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n6 : 0 ≤ ∑ l, ∑ w, rectSum (fun s p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun w _ => rectSum_nonneg _))
+      linarith
+    have t2 : (∑ w, ∑ p, rectSum (fun l s => z l w s p)) = 0 := by
+      have n1 : 0 ≤ ∑ s, ∑ p, rectSum (fun l w => z l w s p) :=
+        Finset.sum_nonneg (fun s _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n2 : 0 ≤ ∑ w, ∑ p, rectSum (fun l s => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n3 : 0 ≤ ∑ w, ∑ s, rectSum (fun l p => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n4 : 0 ≤ ∑ l, ∑ p, rectSum (fun w s => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n5 : 0 ≤ ∑ l, ∑ s, rectSum (fun w p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n6 : 0 ≤ ∑ l, ∑ w, rectSum (fun s p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun w _ => rectSum_nonneg _))
+      linarith
+    have t3 : (∑ w, ∑ s, rectSum (fun l p => z l w s p)) = 0 := by
+      have n1 : 0 ≤ ∑ s, ∑ p, rectSum (fun l w => z l w s p) :=
+        Finset.sum_nonneg (fun s _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n2 : 0 ≤ ∑ w, ∑ p, rectSum (fun l s => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n3 : 0 ≤ ∑ w, ∑ s, rectSum (fun l p => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n4 : 0 ≤ ∑ l, ∑ p, rectSum (fun w s => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n5 : 0 ≤ ∑ l, ∑ s, rectSum (fun w p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n6 : 0 ≤ ∑ l, ∑ w, rectSum (fun s p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun w _ => rectSum_nonneg _))
+      linarith
+    have t4 : (∑ l, ∑ p, rectSum (fun w s => z l w s p)) = 0 := by
+      have n1 : 0 ≤ ∑ s, ∑ p, rectSum (fun l w => z l w s p) :=
+        Finset.sum_nonneg (fun s _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n2 : 0 ≤ ∑ w, ∑ p, rectSum (fun l s => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n3 : 0 ≤ ∑ w, ∑ s, rectSum (fun l p => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n4 : 0 ≤ ∑ l, ∑ p, rectSum (fun w s => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n5 : 0 ≤ ∑ l, ∑ s, rectSum (fun w p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n6 : 0 ≤ ∑ l, ∑ w, rectSum (fun s p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun w _ => rectSum_nonneg _))
+      linarith
+    have t5 : (∑ l, ∑ s, rectSum (fun w p => z l w s p)) = 0 := by
+      have n1 : 0 ≤ ∑ s, ∑ p, rectSum (fun l w => z l w s p) :=
+        Finset.sum_nonneg (fun s _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n2 : 0 ≤ ∑ w, ∑ p, rectSum (fun l s => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n3 : 0 ≤ ∑ w, ∑ s, rectSum (fun l p => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n4 : 0 ≤ ∑ l, ∑ p, rectSum (fun w s => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n5 : 0 ≤ ∑ l, ∑ s, rectSum (fun w p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n6 : 0 ≤ ∑ l, ∑ w, rectSum (fun s p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun w _ => rectSum_nonneg _))
+      linarith
+    have t6 : (∑ l, ∑ w, rectSum (fun s p => z l w s p)) = 0 := by
+      have n1 : 0 ≤ ∑ s, ∑ p, rectSum (fun l w => z l w s p) :=
+        Finset.sum_nonneg (fun s _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n2 : 0 ≤ ∑ w, ∑ p, rectSum (fun l s => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n3 : 0 ≤ ∑ w, ∑ s, rectSum (fun l p => z l w s p) :=
+        Finset.sum_nonneg (fun w _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n4 : 0 ≤ ∑ l, ∑ p, rectSum (fun w s => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))
+      have n5 : 0 ≤ ∑ l, ∑ s, rectSum (fun w p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))
+      have n6 : 0 ≤ ∑ l, ∑ w, rectSum (fun s p => z l w s p) :=
+        Finset.sum_nonneg (fun l _ => Finset.sum_nonneg (fun w _ => rectSum_nonneg _))
+      linarith
+    have hLW : ∀ (l l' : L) (w w' : W) (s : Se) (p : Pp),
+        z l w s p - z l' w s p - z l w' s p + z l' w' s p = 0 := by
+      intro l l' w w' s p
+      have hs0 : (∑ s, ∑ p, rectSum (fun l w => z l w s p)) = 0 := t1
+      have step1 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun s => ∑ p, rectSum (fun l w => z l w s p))
+        (fun s _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))).mp hs0 s (Finset.mem_univ s)
+      have step2 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun p => rectSum (fun l w => z l w s p))
+        (fun p _ => rectSum_nonneg _)).mp step1 p (Finset.mem_univ p)
+      exact (rectSum_eq_zero_iff _).mp step2 l l' w w'
+    have hLS : ∀ (l l' : L) (w : W) (s s' : Se) (p : Pp),
+        z l w s p - z l' w s p - z l w s' p + z l' w s' p = 0 := by
+      intro l l' w s s' p
+      have step1 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun w => ∑ p, rectSum (fun l s => z l w s p))
+        (fun w _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))).mp t2 w (Finset.mem_univ w)
+      have step2 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun p => rectSum (fun l s => z l w s p))
+        (fun p _ => rectSum_nonneg _)).mp step1 p (Finset.mem_univ p)
+      exact (rectSum_eq_zero_iff _).mp step2 l l' s s'
+    have hLP : ∀ (l l' : L) (w : W) (s : Se) (p p' : Pp),
+        z l w s p - z l' w s p - z l w s p' + z l' w s p' = 0 := by
+      intro l l' w s p p'
+      have step1 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun w => ∑ s, rectSum (fun l p => z l w s p))
+        (fun w _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))).mp t3 w (Finset.mem_univ w)
+      have step2 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun s => rectSum (fun l p => z l w s p))
+        (fun s _ => rectSum_nonneg _)).mp step1 s (Finset.mem_univ s)
+      exact (rectSum_eq_zero_iff _).mp step2 l l' p p'
+    have hWS : ∀ (l : L) (w w' : W) (s s' : Se) (p : Pp),
+        z l w s p - z l w' s p - z l w s' p + z l w' s' p = 0 := by
+      intro l w w' s s' p
+      have step1 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun l => ∑ p, rectSum (fun w s => z l w s p))
+        (fun l _ => Finset.sum_nonneg (fun p _ => rectSum_nonneg _))).mp t4 l (Finset.mem_univ l)
+      have step2 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun p => rectSum (fun w s => z l w s p))
+        (fun p _ => rectSum_nonneg _)).mp step1 p (Finset.mem_univ p)
+      exact (rectSum_eq_zero_iff _).mp step2 w w' s s'
+    have hWP : ∀ (l : L) (w w' : W) (s : Se) (p p' : Pp),
+        z l w s p - z l w' s p - z l w s p' + z l w' s p' = 0 := by
+      intro l w w' s p p'
+      have step1 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun l => ∑ s, rectSum (fun w p => z l w s p))
+        (fun l _ => Finset.sum_nonneg (fun s _ => rectSum_nonneg _))).mp t5 l (Finset.mem_univ l)
+      have step2 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun s => rectSum (fun w p => z l w s p))
+        (fun s _ => rectSum_nonneg _)).mp step1 s (Finset.mem_univ s)
+      exact (rectSum_eq_zero_iff _).mp step2 w w' p p'
+    have hSP : ∀ (l : L) (w : W) (s s' : Se) (p p' : Pp),
+        z l w s p - z l w s' p - z l w s p' + z l w s' p' = 0 := by
+      intro l w s s' p p'
+      have step1 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun l => ∑ w, rectSum (fun s p => z l w s p))
+        (fun l _ => Finset.sum_nonneg (fun w _ => rectSum_nonneg _))).mp t6 l (Finset.mem_univ l)
+      have step2 := (Finset.sum_eq_zero_iff_of_nonneg
+        (s := Finset.univ) (f := fun w => rectSum (fun s p => z l w s p))
+        (fun w _ => rectSum_nonneg _)).mp step1 w (Finset.mem_univ w)
+      exact (rectSum_eq_zero_iff _).mp step2 s s' p p'
+    exact pairwise_rectangle_closure_additive z hLW hLS hLP hWS hWP hSP
+  · rintro ⟨A, B, Cc, D, hz⟩
+    have c1 : (∑ s, ∑ p, rectSum (fun l w => z l w s p)) = 0 := by
+      apply Finset.sum_eq_zero
+      intro s _
+      apply Finset.sum_eq_zero
+      intro p _
+      apply rectSum_eq_zero_of_additive2 A (fun w => B w + Cc s + D p)
+      intro l w
+      rw [hz]
+      ring
+    have c2 : (∑ w, ∑ p, rectSum (fun l s => z l w s p)) = 0 := by
+      apply Finset.sum_eq_zero
+      intro w _
+      apply Finset.sum_eq_zero
+      intro p _
+      apply rectSum_eq_zero_of_additive2 A (fun s => Cc s + B w + D p)
+      intro l s
+      rw [hz]
+      ring
+    have c3 : (∑ w, ∑ s, rectSum (fun l p => z l w s p)) = 0 := by
+      apply Finset.sum_eq_zero
+      intro w _
+      apply Finset.sum_eq_zero
+      intro s _
+      apply rectSum_eq_zero_of_additive2 A (fun p => D p + B w + Cc s)
+      intro l p
+      rw [hz]
+      ring
+    have c4 : (∑ l, ∑ p, rectSum (fun w s => z l w s p)) = 0 := by
+      apply Finset.sum_eq_zero
+      intro l _
+      apply Finset.sum_eq_zero
+      intro p _
+      apply rectSum_eq_zero_of_additive2 B (fun s => Cc s + A l + D p)
+      intro w s
+      rw [hz]
+      ring
+    have c5 : (∑ l, ∑ s, rectSum (fun w p => z l w s p)) = 0 := by
+      apply Finset.sum_eq_zero
+      intro l _
+      apply Finset.sum_eq_zero
+      intro s _
+      apply rectSum_eq_zero_of_additive2 B (fun p => D p + A l + Cc s)
+      intro w p
+      rw [hz]
+      ring
+    have c6 : (∑ l, ∑ w, rectSum (fun s p => z l w s p)) = 0 := by
+      apply Finset.sum_eq_zero
+      intro l _
+      apply Finset.sum_eq_zero
+      intro w _
+      apply rectSum_eq_zero_of_additive2 Cc (fun p => D p + A l + B w)
+      intro s p
+      rw [hz]
+      ring
+    unfold rectLoss4
+    rw [c1, c2, c3, c4, c5, c6]
+    norm_num
+
 /-- **Factorial mean decomposition.** Averaging the observation over all conditions
 isolates the specimen component plus the mean condition response plus the mean
 interaction. With `eps` small this is the identification formula of the factorial

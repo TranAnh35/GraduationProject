@@ -131,6 +131,11 @@ ENFORCED_THEOREMS = (
     "rectLoss_eq_zero_iff_additive",
     "rectangle_zero_predicts_unseen_combo",
     "pairwise_rectangle_closure_additive",
+    "cell_diff_close",
+    "specimen_changing_floor",
+    "rectSum_eq_zero_iff",
+    "rectSum_eq_zero_of_additive2",
+    "rectLoss4_eq_zero_iff_additive",
 )
 
 
