@@ -11,7 +11,7 @@ và contract star-patch hiện tại ở §4). Trạng thái thực nghiệm c�
 $env:PATH = "C:\Users\VoDanhDay\.elan\bin;$env:PATH"
 cd proofs
 lake build                          # toàn bộ 20 module trong Proofs.*; gồm WedgeBank
-lake env lean Proofs/Axioms.lean    # in axiom của toàn bộ 249 định lý
+lake env lean Proofs/Axioms.lean    # in axiom của toàn bộ 251 định lý
 ```
 
 `lake exe cache get` **không** chạy được trong sandbox Windows này: initializer
@@ -23,7 +23,7 @@ chiếu axiom audit.
 
 ## Kiểm tra "không có sorry"
 
-`Proofs/Axioms.lean` in `#print axioms` cho **mọi** định lý của bản phát triển (249/249).
+`Proofs/Axioms.lean` in `#print axioms` cho **mọi** định lý của bản phát triển (251/251).
 
 ## Cấu trúc
 

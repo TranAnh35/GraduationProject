@@ -781,6 +781,97 @@ theorem rectLoss4_eq_zero_iff_additive {L W Se Pp : Type*}
     rw [c1, c2, c3, c4, c5, c6]
     norm_num
 
+/-- **Allowed pairs: change 1, 2 or 3 of the four factors, never all four.**
+A pair of scan cells `(l,w,s,p)` and `(l',w',s',p')` is allowed iff the cells
+differ and at least one factor agrees (the anchor). Specimen-anchored pairs
+(the current implementation) are the sub-family where the agreeing factor is
+`p`; they are a special case of this definition, not a separate case in any
+loss below. -/
+def AllowedPair {L W Se Pp : Type*} [DecidableEq L] [DecidableEq W] [DecidableEq Se]
+    [DecidableEq Pp] (f f' : L × W × Se × Pp) : Prop :=
+  f ≠ f' ∧ ¬ (f.1 ≠ f'.1 ∧ f.2.1 ≠ f'.2.1 ∧ f.2.2.1 ≠ f'.2.2.1 ∧ f.2.2.2 ≠ f'.2.2.2)
+
+instance decidableAllowedPair {L W Se Pp : Type*} [DecidableEq L] [DecidableEq W]
+    [DecidableEq Se] [DecidableEq Pp] (f f' : L × W × Se × Pp) :
+    Decidable (AllowedPair f f') := by
+  unfold AllowedPair
+  infer_instance
+
+/-- **Unified JEPA risk over all allowed pairs (single rule, no case split).**
+One risk functional for every pair changing 1–3 factors: the predictor `P`
+receives the context cell and the target cell's identity through its second
+argument in this scalar reduction (an unrestricted predictor class — restricted
+classes, e.g. prediction through a condition token only, are analysed by the
+floor theorems). There is no separate loss for specimen-anchored pairs: they
+are the pairs in this sum whose specimen factors happen to agree, and their
+different behaviour (specimen component present in context) is a *consequence*
+visible in the minimiser analysis, not a different definition. -/
+noncomputable def unifiedRisk {L W Se Pp ι : Type*} [Fintype L] [Fintype W] [Fintype Se]
+    [Fintype Pp] [DecidableEq L] [DecidableEq W] [DecidableEq Se] [DecidableEq Pp]
+    (A : L → ι → ℝ) (B : W → ι → ℝ) (Cc : Se → ι → ℝ) (D : Pp → ι → ℝ)
+    (I : L → W → Se → Pp → ι → ℝ)
+    (P : (L × W × Se × Pp) → (L × W × Se × Pp) → ι → ℝ) (i : ι) : ℝ :=
+  ∑ f, ∑ f', if AllowedPair f f'
+    then (P f f' i - obs4 A B Cc D I f'.1 f'.2.1 f'.2.2.1 f'.2.2.2 i) ^ 2 else 0
+
+theorem unifiedRisk_nonneg {L W Se Pp ι : Type*} [Fintype L] [Fintype W] [Fintype Se]
+    [Fintype Pp] [DecidableEq L] [DecidableEq W] [DecidableEq Se] [DecidableEq Pp]
+    (A : L → ι → ℝ) (B : W → ι → ℝ) (Cc : Se → ι → ℝ) (D : Pp → ι → ℝ)
+    (I : L → W → Se → Pp → ι → ℝ)
+    (P : (L × W × Se × Pp) → (L × W × Se × Pp) → ι → ℝ) (i : ι) :
+    0 ≤ unifiedRisk A B Cc D I P i := by
+  unfold unifiedRisk
+  apply Finset.sum_nonneg
+  intro f _
+  apply Finset.sum_nonneg
+  intro f' _
+  split_ifs
+  · exact sq_nonneg _
+  · exact le_refl 0
+
+/-- The unified risk vanishes iff the predictor is exact on every allowed pair.
+In particular the risk is a well-defined finite sum over the whole allowed-pair
+set (counted outside Lean: 5184 directed pairs on the 3×3×3×3 corpus, versus
+2106 specimen-anchored pairs — a factor 2.46, not an explosion). -/
+theorem unifiedRisk_eq_zero_iff {L W Se Pp ι : Type*} [Fintype L] [Fintype W] [Fintype Se]
+    [Fintype Pp] [DecidableEq L] [DecidableEq W] [DecidableEq Se] [DecidableEq Pp]
+    (A : L → ι → ℝ) (B : W → ι → ℝ) (Cc : Se → ι → ℝ) (D : Pp → ι → ℝ)
+    (I : L → W → Se → Pp → ι → ℝ)
+    (P : (L × W × Se × Pp) → (L × W × Se × Pp) → ι → ℝ) (i : ι) :
+    unifiedRisk A B Cc D I P i = 0
+      ↔ ∀ f f', AllowedPair f f' → P f f' i = obs4 A B Cc D I f'.1 f'.2.1 f'.2.2.1 f'.2.2.2 i := by
+  constructor
+  · intro h f f' hf'
+    unfold unifiedRisk at h
+    have hnn : ∀ f ∈ Finset.univ, 0 ≤ ∑ f', if AllowedPair f f'
+        then (P f f' i - obs4 A B Cc D I f'.1 f'.2.1 f'.2.2.1 f'.2.2.2 i) ^ 2 else 0 := by
+      intro f _
+      apply Finset.sum_nonneg
+      intro f' _
+      split_ifs
+      · exact sq_nonneg _
+      · exact le_refl 0
+    have h1 := (Finset.sum_eq_zero_iff_of_nonneg hnn).mp h f (Finset.mem_univ f)
+    have hnn2 : ∀ f' ∈ Finset.univ, 0 ≤ if AllowedPair f f'
+        then (P f f' i - obs4 A B Cc D I f'.1 f'.2.1 f'.2.2.1 f'.2.2.2 i) ^ 2 else 0 := by
+      intro f' _
+      split_ifs
+      · exact sq_nonneg _
+      · exact le_refl 0
+    have h2 := (Finset.sum_eq_zero_iff_of_nonneg hnn2).mp h1 f' (Finset.mem_univ f')
+    rw [if_pos hf'] at h2
+    exact sub_eq_zero.mp (sq_eq_zero_iff.mp h2)
+  · intro h
+    unfold unifiedRisk
+    apply Finset.sum_eq_zero
+    intro f _
+    apply Finset.sum_eq_zero
+    intro f' _
+    split_ifs with hf'
+    · rw [h f f' hf']
+      norm_num
+    · rfl
+
 /-- **Factorial mean decomposition.** Averaging the observation over all conditions
 isolates the specimen component plus the mean condition response plus the mean
 interaction. With `eps` small this is the identification formula of the factorial

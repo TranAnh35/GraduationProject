@@ -136,6 +136,8 @@ ENFORCED_THEOREMS = (
     "rectSum_eq_zero_iff",
     "rectSum_eq_zero_of_additive2",
     "rectLoss4_eq_zero_iff_additive",
+    "unifiedRisk_nonneg",
+    "unifiedRisk_eq_zero_iff",
 )
 
 

@@ -53,6 +53,8 @@ import Proofs
 #print axioms PECT.rectSum_eq_zero_iff
 #print axioms PECT.rectSum_eq_zero_of_additive2
 #print axioms PECT.rectLoss4_eq_zero_iff_additive
+#print axioms PECT.unifiedRisk_nonneg
+#print axioms PECT.unifiedRisk_eq_zero_iff
 #print axioms PECT.samplesPerScan_eq
 #print axioms PECT.exists_pixel_outside_defect
 #print axioms PECT.no_condition_only_gt
