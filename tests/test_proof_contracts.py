@@ -138,6 +138,11 @@ ENFORCED_THEOREMS = (
     "rectLoss4_eq_zero_iff_additive",
     "unifiedRisk_nonneg",
     "unifiedRisk_eq_zero_iff",
+    # Pair census on the 3x3x3x3 factorial (Foundation "Pair census" section).
+    "allowedPair_count",
+    "specimenAnchoredPair_count",
+    "conditionAnchoredPair_count",
+    "allowedPair_specimenChanging_count",
 )
 
 
@@ -410,6 +415,58 @@ class TestFoundationBlindDomain(unittest.TestCase):
     def test_zero_condition_variance_gives_zero_floor(self):
         N = np.full(4, 1.3)
         self.assertAlmostEqual(float(((N - N.mean()) ** 2).sum()), 0.0, places=12)
+
+
+class TestAllowedPairCensus(unittest.TestCase):
+    """`allowedPair_count` / `specimenAnchoredPair_count` /
+    `conditionAnchoredPair_count`: on the real 81-file factorial, the number of
+    directed pairs with at least one anchored factor (5184), the specimen-
+    anchored sub-family the current dataset enumerates (2106) and the pure
+    specimen-change pairs (162) must match the Lean census constants."""
+
+    @staticmethod
+    def _cells():
+        from src.data.split import extract_file_metadata
+
+        files = sorted(
+            p for p in (REPO / "data").rglob("*.tdms")
+            if not p.name.endswith("_index.tdms")
+        )
+        cells = set()
+        for f in files:
+            m = extract_file_metadata(str(f))
+            cells.add((m["liftoff"], m["waveform"], m["sensor"], m["specimen"]))
+        return cells
+
+    def test_factorial_is_complete_3x3x3x3(self):
+        cells = self._cells()
+        self.assertEqual(len(cells), 81)
+        for i, axis in enumerate(zip(*cells)):
+            self.assertEqual(len(set(axis)), 3, f"factor {i} is not balanced")
+
+    def test_pair_counts_match_lean(self):
+        cells = sorted(self._cells())
+        allowed = anchored = cond_anchored = 0
+        for f in cells:
+            for g in cells:
+                if f == g:
+                    continue
+                shared = sum(a == b for a, b in zip(f, g))
+                if shared == 0:
+                    continue
+                allowed += 1
+                if f[3] == g[3]:
+                    anchored += 1
+                elif f[:3] == g[:3]:
+                    cond_anchored += 1
+        self.assertEqual(allowed, int(lean_value("allowedPairsTotal", "Foundation.lean")))
+        self.assertEqual(anchored, int(lean_value("specimenAnchoredPairsTotal", "Foundation.lean")))
+        self.assertEqual(cond_anchored, int(lean_value("conditionAnchoredPairsTotal", "Foundation.lean")))
+        self.assertEqual(
+            allowed - anchored,
+            int(lean_value("allowedPairsTotal", "Foundation.lean"))
+            - int(lean_value("specimenAnchoredPairsTotal", "Foundation.lean")),
+        )
 
 
 class TestPixelMetricDisagreesWithDetection(unittest.TestCase):

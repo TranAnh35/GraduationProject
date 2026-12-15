@@ -1349,4 +1349,86 @@ theorem wdOnly_iterate (eta lam θ0 : ℝ) (t : ℕ) :
     rw [pow_succ]
     ring
 
+/-! ## L1. Pair census on the balanced 3×3×3×3 factorial
+
+The corpus is the full factorial `L × W × Se × Pp` with three levels per factor
+(81 scans; `PREMISES.md` P8). `AllowedPair` admits every ordered pair of distinct
+cells sharing at least one factor — the "at least one anchor" rule. The census
+below is the exact count behind the data-growth claim: specimen-anchored pairs
+(the current `PairedPECTDataset` construction) are a proper sub-family, and the
+specimen-changing remainder is the majority of the allowed set. -/
+
+/-- A pair anchored on the specimen factor: same `p`, any nontrivial change in
+the three condition factors. This is exactly the pair family
+`PairedPECTDataset.directed_pairs` enumerates (per specimen `n·(n−1)` directed
+pairs over the 27 condition cells). -/
+def SpecimenAnchoredPair {L W Se Pp : Type*} [DecidableEq L] [DecidableEq W]
+    [DecidableEq Se] [DecidableEq Pp] (f f' : L × W × Se × Pp) : Prop :=
+  f ≠ f' ∧ f.2.2.2 = f'.2.2.2
+
+instance decidableSpecimenAnchoredPair {L W Se Pp : Type*} [DecidableEq L]
+    [DecidableEq W] [DecidableEq Se] [DecidableEq Pp]
+    (f f' : L × W × Se × Pp) : Decidable (SpecimenAnchoredPair f f') := by
+  unfold SpecimenAnchoredPair
+  infer_instance
+
+/-- A pair anchored on all three condition factors: only the specimen may
+change. These are the pure specimen-effect pairs of `anchor_pair_asymmetry`;
+their target specimen never appears in the context, so by
+`specimen_changing_floor` they carry the irreducible specimen-variance floor
+as plain prediction pairs. -/
+def ConditionAnchoredPair {L W Se Pp : Type*} [DecidableEq L] [DecidableEq W]
+    [DecidableEq Se] [DecidableEq Pp] (f f' : L × W × Se × Pp) : Prop :=
+  f ≠ f' ∧ f.1 = f'.1 ∧ f.2.1 = f'.2.1 ∧ f.2.2.1 = f'.2.2.1
+
+instance decidableConditionAnchoredPair {L W Se Pp : Type*} [DecidableEq L]
+    [DecidableEq W] [DecidableEq Se] [DecidableEq Pp]
+    (f f' : L × W × Se × Pp) : Decidable (ConditionAnchoredPair f f') := by
+  unfold ConditionAnchoredPair
+  infer_instance
+
+/-- Total allowed directed pairs on the 3×3×3×3 factorial: 81·80 − 81·16 = 5184.
+The excluded 1296 are the pairs differing in all four factors (no anchor). -/
+def allowedPairsTotal : ℕ := 5184
+
+/-- Specimen-anchored pairs: 3 specimens × 27·26 = 2106, matching the
+`directed_pairs` count of the current implementation. -/
+def specimenAnchoredPairsTotal : ℕ := 2106
+
+/-- Condition-anchored pairs (only specimen changes): 81·2 = 162. -/
+def conditionAnchoredPairsTotal : ℕ := 162
+
+set_option maxRecDepth 100000 in
+theorem allowedPair_count :
+    ((Finset.univ : Finset
+        ((Fin 3 × Fin 3 × Fin 3 × Fin 3) × (Fin 3 × Fin 3 × Fin 3 × Fin 3))).filter
+      (fun p => AllowedPair p.1 p.2)).card = allowedPairsTotal := by
+  decide
+
+set_option maxRecDepth 100000 in
+theorem specimenAnchoredPair_count :
+    ((Finset.univ : Finset
+        ((Fin 3 × Fin 3 × Fin 3 × Fin 3) × (Fin 3 × Fin 3 × Fin 3 × Fin 3))).filter
+      (fun p => SpecimenAnchoredPair p.1 p.2)).card = specimenAnchoredPairsTotal := by
+  decide
+
+set_option maxRecDepth 100000 in
+theorem conditionAnchoredPair_count :
+    ((Finset.univ : Finset
+        ((Fin 3 × Fin 3 × Fin 3 × Fin 3) × (Fin 3 × Fin 3 × Fin 3 × Fin 3))).filter
+      (fun p => ConditionAnchoredPair p.1 p.2)).card = conditionAnchoredPairsTotal := by
+  decide
+
+set_option maxRecDepth 100000 in
+/-- **The specimen-changing majority.** Allowed pairs split into 2106
+specimen-anchored (the current design) and 3078 specimen-changing pairs — 59.3%
+of the allowed set. The census is what "more training data" concretely means
+here: a factor 2.46 over the current pair family, not an order of magnitude,
+and the majority of the new pairs are exactly the ones
+`specimen_changing_floor` marks as carrying irreducible error when used as
+plain prediction pairs. -/
+theorem allowedPair_specimenChanging_count :
+    allowedPairsTotal - specimenAnchoredPairsTotal = 3078 := by
+  decide
+
 end PECT

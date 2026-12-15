@@ -55,6 +55,10 @@ import Proofs
 #print axioms PECT.rectLoss4_eq_zero_iff_additive
 #print axioms PECT.unifiedRisk_nonneg
 #print axioms PECT.unifiedRisk_eq_zero_iff
+#print axioms PECT.allowedPair_count
+#print axioms PECT.specimenAnchoredPair_count
+#print axioms PECT.conditionAnchoredPair_count
+#print axioms PECT.allowedPair_specimenChanging_count
 #print axioms PECT.samplesPerScan_eq
 #print axioms PECT.exists_pixel_outside_defect
 #print axioms PECT.no_condition_only_gt
