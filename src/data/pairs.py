@@ -1,4 +1,4 @@
-"""Cặp huấn luyện theo luật allowed-pair (PLAN.md mục 7.2).
+"""Cặp huấn luyện theo luật allowed-pair (docs/PROTOCOL.md mục 1.2).
 
 Luật: cặp có hướng của hai file phân biệt, giữ ít nhất một trong bốn nhân tố
 (sensor, waveform, liftoff, specimen). Họ cặp:
@@ -57,7 +57,7 @@ def build_pairs(file_paths: Sequence[str], *, check_pool: bool = True) -> List[D
         if dict(counts) != EXPECTED_POOL_COUNTS:
             raise AssertionError(
                 f"Cặp pool lệch kỳ vọng {EXPECTED_POOL_COUNTS}, nhận {dict(counts)}; "
-                "inventory file rất có thể đã đổi, cập nhật PLAN.md mục 7.2 trước"
+                "inventory file rất có thể đã đổi, cập nhật docs/PROTOCOL.md mục 1.2 trước"
             )
     return pairs
 

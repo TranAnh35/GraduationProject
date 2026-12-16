@@ -2,7 +2,7 @@
 
 Không còn khái niệm "arm": các preset A0-A4/C0/C1, control const/shuf,
 L_suff, CARE, SIGReg và Barlow-Twins đã bị xoá cùng các thí nghiệm sinh ra
-chúng (nhật ký `PLAN.md` mục 13). Cấu hình hiện tại chỉ gồm kiến trúc + các cờ cơ chế
+chúng (nhật ký `docs/JOURNAL.md`). Cấu hình hiện tại chỉ gồm kiến trúc + các cờ cơ chế
 tối thiểu của objective còn lại (EMA target, VICReg) để phục vụ chẩn đoán
 sụp đổ biểu diễn. `grid_stride`/`star_radii` là hằng số hình học được
 `tests/test_g1_core.py` đối chiếu với `proofs/Proofs/Geometry.lean`.

@@ -1,4 +1,4 @@
-"""JEPA cặp-điều-kiện cho đường rebuild (PLAN.md mục 4-6).
+"""JEPA cặp-điều-kiện cho đường rebuild (docs/DESIGN.md mục 4-5).
 
 Luồng: patch A (condition nguồn) -> wedge context -> encoder; patch B
 (condition đích, cùng toạ độ vật lý) -> wedge bù -> target encoder (EMA
@@ -9,7 +9,7 @@ Loss = `pred_loss` (normalized-L1 theo probe, mặc định) + VICReg trên late
 context đã center theo scan khi `use_vicreg`. Mọi regularizer/head thử
 nghiệm trước đây (SIGReg, L_suff, CARE, Barlow-Twins xuyên condition) đã
 bị xoá ngày 2026-12-17 cùng các arm sinh ra chúng; chẩn đoán sụp đổ biểu
-diễn hiện tại dựa trên hai thành phần này (`PLAN.md` mục 13).
+diễn hiện tại dựa trên hai thành phần này (`docs/JOURNAL.md`).
 """
 from __future__ import annotations
 

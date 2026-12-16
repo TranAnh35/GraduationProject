@@ -1,4 +1,4 @@
-"""Context encoder cho đường rebuild (PLAN.md mục 4.2).
+"""Context encoder cho đường rebuild (docs/DESIGN.md mục 4.2).
 
 Bốn Transformer block Pre-LN trên token đã cộng embedding vị trí liên tục.
 Không có `cond_scale`/FiLM: encoder không nhận condition hay metadata (D3) —

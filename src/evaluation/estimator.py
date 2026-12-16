@@ -5,7 +5,7 @@ Hợp đồng:
 1. **Pure evaluator.** Chỉ nhận numpy array; không import `torch`, không optimizer,
    không trainer. Một file test độc lập có thể chạy module này mà không cần model.
 2. **Không tự chọn ngưỡng.** Ngưỡng do protocol quyết định: phân vị `1 - FPR` của score
-   trên pixel sound của train. Otsu bị loại (`PLAN.md` phụ lục A.2): histogram bị nền
+   trên pixel sound của train. Otsu bị loại (`docs/DESIGN.md` phụ lục A.2): histogram bị nền
    chi phối (99.5%) nên không lưỡng đỉnh, và Otsu trên scan calibration có defect làm
    lớp foreground bị nhiễm.
 3. **Nhãn ignore.** GT `-1` hoặc NaN bị loại trước mọi phép tính; `n_ignore` được báo lại.

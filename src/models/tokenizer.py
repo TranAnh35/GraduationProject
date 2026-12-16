@@ -1,4 +1,4 @@
-"""Tokenizer một nhánh cho đường rebuild (PLAN.md mục 4.1) — KHÔNG trừ nền.
+"""Tokenizer một nhánh cho đường rebuild (docs/DESIGN.md mục 4.1) — KHÔNG trừ nền.
 
 Token tại mỗi probe là waveform gốc đã chuẩn hoá thang:
 

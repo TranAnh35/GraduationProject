@@ -1,8 +1,8 @@
-"""Predictor cho đường rebuild: không có condition token (PLAN.md D1).
+"""Predictor cho đường rebuild: không có condition token (docs/DESIGN.md D1).
 
 `c_B` bị loại khỏi predictor vì conditioning làm nghiệm của encoder không duy
 nhất (`conditioned_solution_set_not_identified`, `Foundation.lean:1291-1308` —
-số liệu kiểm chứng ở `PLAN.md` mục 2, quyết định D1). Bất biến phải nằm ở token
+số liệu kiểm chứng ở `docs/DESIGN.md` mục 2, quyết định D1). Bất biến phải nằm ở token
 (D2), không học ở predictor. Predictor chỉ còn self-attention giữa các query
 target và cross-attention tới latent context của condition A.
 """

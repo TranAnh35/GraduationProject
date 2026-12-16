@@ -1,6 +1,6 @@
 """Baseline vật lý cho PECT, không học từ nhãn.
 
-Ba baseline, theo `PLAN.md` §6.4:
+Ba baseline, theo `docs/DESIGN.md` §6.4:
 
 | Mã | Định nghĩa | Trả lời |
 |---|---|---|
@@ -39,7 +39,7 @@ def filter_cscan_waveforms(
     """Lọc Butterworth zero-phase dọc trục thời gian, trừ offset DC đầu.
 
     `cscan`: `[H, W, T]`. Trừ `cscan[..., 0:1]` trước và sau lọc để bỏ offset của bộ
-    thu, không bỏ biên độ tương đối (defect là thay đổi biên độ, xem `PLAN.md` K1).
+    thu, không bỏ biên độ tương đối (defect là thay đổi biên độ, xem `docs/DESIGN.md` K1).
     """
     H, W, T = np.asarray(cscan).shape
     data = np.asarray(cscan, dtype=np.float32)
