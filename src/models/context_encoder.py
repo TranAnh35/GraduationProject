@@ -1,12 +1,18 @@
+"""Context encoder cho đường rebuild (PLAN.md mục 4.2).
+
+Bốn Transformer block Pre-LN trên token đã cộng embedding vị trí liên tục.
+Không có `cond_scale`/FiLM: encoder không nhận condition hay metadata (D3) —
+điều kiện đo được đã nằm trong nền cục bộ của token.
 """
-Context Encoder for Cross-Condition PECT-JEPA.
-Encodes visible context probes from Condition A using Pre-LN Transformer blocks.
-"""
+from __future__ import annotations
 
 from typing import Optional
+
 import torch
 import torch.nn as nn
+
 from .attention import TransformerBlock
+
 try:
     from ..configs.config import CrossConditionConfig
 except ImportError:  # Allow legacy top-level ``models.context_encoder`` imports.
@@ -14,11 +20,8 @@ except ImportError:  # Allow legacy top-level ``models.context_encoder`` imports
 
 
 class ContextEncoder(nn.Module):
-    """
-    Context Encoder processing visible outer context probes.
-    Input: context_tokens [B, N_ctx, D], context_pos [B, N_ctx, D]
-    Output: H_ctx [B, N_ctx, D]
-    """
+    """Input: tokens [B, N, D], pos [B, N, D] -> H [B, N, D]."""
+
     def __init__(self, config: Optional[CrossConditionConfig] = None):
         super().__init__()
         if config is None:
@@ -35,26 +38,8 @@ class ContextEncoder(nn.Module):
         ])
         self.norm = nn.LayerNorm(config.embed_dim)
 
-    def forward(
-        self,
-        context_tokens: torch.Tensor,
-        context_pos: torch.Tensor,
-        cond_scale: Optional[torch.Tensor] = None,
-    ) -> torch.Tensor:
-        """
-        Args:
-            context_tokens: [B, N_ctx, D]
-            context_pos: [B, N_ctx, D]
-            cond_scale: optional [B, 1, D] pure multiplicative scale gating
-                (Option 2 c_A deconditioning; zero additive bias preserves R2d=0).
-        Returns:
-            H_ctx: [B, N_ctx, D]
-        """
-        h = context_tokens + context_pos
-        if cond_scale is not None:
-            h = h * cond_scale
+    def forward(self, tokens: torch.Tensor, pos: torch.Tensor, **_ignored) -> torch.Tensor:
+        h = tokens + pos
         for blk in self.blocks:
             h = blk(h)
-        if cond_scale is not None:
-            h = h * cond_scale
         return self.norm(h)

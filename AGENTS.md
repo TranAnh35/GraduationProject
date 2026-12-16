@@ -1,23 +1,33 @@
 # AGENTS.md — PECT-JEPA
 
 - Trả lời tiếng Việt, gọn. Mọi khẳng định dẫn `file:line`.
-- Hai đường chạy không trộn lẫn: canonical `src/run_pipeline.py` với `src/configs/pipeline.json` (JEPA đóng băng; pretraining tắt), và restart `src/train.py`. Báo cáo phải nêu đường chạy.
+- Một đường chạy duy nhất: restart `src/train.py`. Canonical `src/run_pipeline.py` đã xoá ở G0; `src/configs/pipeline.json` chỉ còn là hợp đồng số cho test. Báo cáo phải nêu đường chạy.
 
-## Lean-first
+## Cách làm việc và tài liệu
 
-1. Ý tưởng mới: tra `references/JEPA.md`, ghi paper và điều kiện áp dụng của nó.
-2. Viết spec trong `proofs/Proofs/Foundation.lean` trước: toán tử mới là một thừa số của phép hợp pipeline hoặc một lớp predictor của bài toán nền; ghi hợp đồng, tiền đề chịu tải và bản suy giảm định lượng.
+- **Hội thoại trình bày đầy đủ**: phân tích, đề xuất, kết quả đo trình bày đủ trong hội thoại kèm dẫn chứng; không rút gọn thành vài câu với lý do "đã có trong file".
+- **File `.md` chỉ cho thông tin dùng lại lâu dài, cần chính xác ở phiên sau**: `AGENTS.md`, quyết định đã chốt trong `PLAN.md`, hằng số/protocol, số liệu kèm driver tái lập. Không tạo file cho thông tin tạm thời/đang bàn.
+- Quyết định chốt trong hội thoại thì sửa `PLAN.md`/`AGENTS.md` ngay cùng lượt và nêu rõ thay đổi. Số đo phải dẫn tới driver/JSON, không dẫn tới file `.md` tự tạo.
+
+## Nguồn sự thật
+
+- `PLAN.md` là nơi chốt quyết định. Quyết định mới: sửa `PLAN.md` trước, rồi mới sửa code. Không tạo package song song; rollback bằng git.
+
+## Lean (hậu kiểm, không chặn code)
+
+1. Lean dùng **sau** khi hành vi đã chốt; không viết spec trước khi code.
+2. Phạm vi hợp lệ: tổ hợp/đếm, định nghĩa metric (AP/AUC/pooling), bất biến chuẩn hoá, identifiability của mô hình tuyến tính. Không chứng minh về kiến trúc.
 3. Chứng minh hoàn chỉnh: `lake build` xanh, `proofs/Proofs/Axioms.lean` không in `sorryAx`.
 4. Nối Lean với code bằng mirror test trong `tests/test_proof_contracts.py`: hằng số phải bằng hằng số code, hành vi phải khớp định lý được nêu tên. Thêm theorem vào danh sách enforced.
-5. Được gọi là "được Lean bảo chứng" chỉ khi: (3) và (4) đạt, và tiền đề tương ứng trong `proofs/PREMISES.md` có trạng thái đo là đạt. Tiền đề bị bác hoặc chưa đo phải nêu rõ khi trình bày.
-6. Được gọi là "tốt hơn hiện tại" chỉ khi thí nghiệm thắng baseline đã pin trong `pipeline.json` trên protocol zero-shot, cùng ngân sách dữ liệu.
+5. Theorem trụ trên tiền đề trong `proofs/PREMISES.md` bị bác hoặc chưa đo thì không được dẫn như bảo chứng; phải nêu trạng thái tiền đề.
+6. Ý tưởng mới: tra `references/JEPA.md`, ghi paper và điều kiện áp dụng của nó.
+7. Được gọi là "tốt hơn hiện tại" chỉ khi thắng baseline đã pin trên **cùng estimator** và cùng ngân sách dữ liệu, kèm đủ control ở `PLAN.md` mục 6.5.
 
 ## Gate
 
 - Lean: `cd proofs; lake build; lake env lean Proofs/Axioms.lean`
 - Fast (CPU, không dữ liệu): `python -m unittest discover -s tests -p "test_import_boundaries.py"`, `-p "test_proof_contracts.py"`, `-p "test_metric_differential.py"`, `-p "test_context_audit.py"`
 - Audit: `python audit/lint_import_boundaries.py --root .`, `python audit/lint_doc_budget.py`, `python audit/lint_doc_links.py --repo-root .`, `python -m ruff check --no-cache src tests audit`
-- Verify: `python src/run_pipeline.py verify`
 
 ## Bất biến
 

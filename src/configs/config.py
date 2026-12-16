@@ -1,41 +1,44 @@
+"""Cấu hình đường rebuild (G1).
+
+Một config duy nhất cho model + trainer. Các trường cũ của
+`CrossConditionConfig` (nhánh tokenizer, c_B, obs head, L_inv...) đã bị xoá cùng
+kiến trúc cũ ở G1; chỉ giữ các hằng số mà Lean/test đang pin: `grid_size`,
+`grid_stride`, `star_radii` (`tests/test_proof_contracts.py` đối chiếu với
+`proofs/Proofs/Geometry.lean`).
+
+Arm là nguồn sự thật của regularizer (PLAN.md mục 5.3):
+
+| Arm | EMA | VICReg | SIGReg | L_suff | CARE |
+|---|---|---|---|---|---|
+| A0 | không | không | không | không | không |
+| A1 | có | có | không | không | không |
+| A2 | không | không | có | không | không |
+| A3 | có | có | không | λ_s ∈ {0.03, 0.1, 0.3} | không |
+| A4 | có | có | không | không | có |
+
+`arm_config()` dựng config từ arm; các cờ rời rạc vẫn sửa trực tiếp được cho
+control (C-const/C-shuf đi đường `control`, không phải arm).
 """
-Configuration for Cross-Condition PECT-JEPA.
+from __future__ import annotations
 
-Single canonical pipeline (exp70 lineage):
-  - Unified 64D latent (no [z_c, z_s] split, no two-stream backbone).
-  - Energy-adaptive dual-domain tokenizer: per-probe unit-variance waveform shape
-    + patch-consistent polarity alignment + bi-directional spatial energy contrast.
-  - Dodd-Deeds spectral condition token c_B (0% DC), AdaLN or cross-attention routing.
-  - Contiguous non-enclosing wedge masking on a concentric star topology.
+from dataclasses import dataclass, field
+from typing import Dict, Optional, Tuple
 
-Legacy branches from exp44-exp69 (latent_disentanglement / two_stream_backbone /
-diffusion_attention / ref_patch_mode='legacy' / inv_oracle_mask / alternative
-tokenizers) were removed; their implementations remain in git commit 131889a.
-"""
+# Chỉ còn một nhánh tokenizer (PLAN.md D4). Giữ tên hằng số để lỗi gõ tên cũ
+# fail ngay ở __post_init__ thay vì âm thầm chạy một biến thể khác.
+TOKENIZER_ARCHITECTURES = frozenset({"local_contrast"})
+SPATIAL_POOL_MODES = frozenset({"center_diff"})  # [h_center, h_center - mean(ring)]
 
-from dataclasses import dataclass
-from typing import Optional, Tuple
-
-
-# Closed value sets for the architecture switches (EXP-72 / Gate 2). Without them a
-# typo is undetectable: `DualDomainTokenizer` falls through to the legacy 'linear'
-# stem and `CrossConditionJEPA` to 'mean' pooling, so a run *named* `multiscale_conv`
-# silently trains the legacy model and still reports numbers. Keep in sync with
-# train.py's argparse `choices` and with the branches that consume the value.
-TOKENIZER_ARCHITECTURES = frozenset(
-    {"linear", "linear_rel", "linear_bgres", "multiscale_conv", "wiener_rtf", "wiener_rtf_hybrid"}
-)
-SPATIAL_POOL_MODES = frozenset({"mean", "radial", "center_diff_r3"})
+ARMS = ("A0", "A1", "A2", "A3", "A4", "C0", "C1")
+CONTROLS = ("real", "const", "shuf")
 
 
 @dataclass
 class CrossConditionConfig:
-    # Experiment metadata
-    exp_name: str = "cross_condition_jepa"
-    add_timestamp: bool = True
-    base_exp_dir: str = "experiments/cross_condition/runs"
+    exp_name: str = "rebuild_jepa"
+    seed: int = 42
 
-    # Model architecture
+    # Kiến trúc (PLAN.md mục 4.2)
     embed_dim: int = 64
     encoder_depth: int = 4
     encoder_heads: int = 4
@@ -44,126 +47,118 @@ class CrossConditionConfig:
     mlp_ratio: float = 4.0
     dropout: float = 0.0
 
-    # Physical tokenizer (concentric star 25-probe topology)
+    # Topology sao đồng tâm 25 probe. `star_radii`/`grid_size`/`grid_stride`
+    # là hằng số được pin bởi Lean + test, đổi phải sửa cả ba nơi.
     spatial_topology: str = "concentric_star"
     star_radii: Tuple[int, int, int] = (2, 4, 7)
     grid_size: int = 5
+    grid_stride: int = 4
     temporal_samples: int = 128
-    num_harmonics: int = 16
-    # Global background energy anchor: appends Delta E_global = log(1+E_probe) -
-    # log(1+E_bg_ref) using the scan's 4 defect-free corner patches as the flat
-    # background reference. Delta E_local (vs the patch's own probe ring) loses
-    # contrast inside wide defects (Rivet_v2, 12-14 mm) because the context ring
-    # falls inside the defect; the corner anchor does not.
-    global_bg_energy_anchor: bool = False
 
-    # Tokenizer & spatial aggregation architecture options (EXP-72).
-    # 'linear' + 'mean' reproduce the exp70/exp71 checkpoint surface exactly
-    # (no extra parameters), so legacy checkpoints still load with strict=True.
-    tokenizer_arch: str = "linear"        # 'linear' (legacy) | 'multiscale_conv' (EXP-72B) | 'wiener_rtf' (Gate 2 Opt1) | 'wiener_rtf_hybrid' (Gate 2B)
-    wiener_rtf_lam: float = 1e-3          # Tikhonov damping lambda for Wiener RTF relative scattering tokenizer
-    spatial_pool_mode: str = "mean"       # 'mean' (legacy) | 'radial' (EXP-72A) | 'center_diff_r3' (Gate 2B local-contrast readout)
-    radial_decay_init: float = 2.5        # Initial Green spatial decay alpha in w(r) ~ exp(-alpha * (r/r_max)^2)
+    # Tokenizer một nhánh (PLAN.md mục 4.1); pool_mode cố định center_diff.
+    tokenizer_arch: str = "local_contrast"
+    spatial_pool_mode: str = "center_diff"
 
-    # Masking specification (concentric star topology)
-    num_target_probes: int = 9
-    num_context_probes: int = 16
-    num_target_rays: int = 3              # contiguous rays masked (3 => 9 tgt / 16 ctx)
-    continuous_pos_embed: bool = True     # continuous 2D coordinate MLP pos_mlp(dr, dc)
-    contiguous_masking: bool = True       # non-enclosing wedge masking (no ctx inside tgt)
+    # Masking wedge liên tục không bao quanh (9 target / 16 context)
+    num_target_rays: int = 3
 
-    # Self-supervised condition token c_B (Dodd-Deeds spectral signature)
-    use_condition_token: bool = True      # False => pure JEPA, no c_B routing (ablation)
-    condition_modulation: str = "cross_attention"  # 'cross_attention' | 'adaln'
-    relative_target: bool = False         # True: predict Delta H = H_tgt - c_B (legacy exp68)
-    decondition_encoder_with_ca: bool = False  # Gate 2 Opt2: zero-init FiLM scale deconditioning using c_A
-    factorized_obs_target: bool = False        # Gate 2 Opt3: pure JEPA canonical predictor + c_B observation head
-    obs_target_weight: float = 0.25            # Gate 2 Opt3: weight of observation reconstruction loss
-
-    # Loss weights
-    pred_loss_type: str = "l1"            # 'l1' | 'normalized_l1' (probe-wise, scale-invariant)
-    anti_hijack_ratio: float = 0.0        # cap L_inv only at ratio * pred_loss (0 = uncapped); VICReg is never capped (FM22)
-    scan_centered_vicreg: bool = True     # center representations per scan before VICReg
-    var_weight: float = 0.5               # VICReg variance hinge (std >= var_gamma)
-    cov_weight: float = 0.2               # VICReg covariance decorrelation
-    var_gamma: float = 1.0
-
-    # Cross-condition invariance L_inv (condition drift OUT of the latent)
-    inv_weight: float = 0.0               # 0 = disabled
-    inv_start_epoch: int = 1              # curriculum: first epoch with L_inv > 0
-    inv_ramp_epochs: int = 0              # cosine ramp length (0 = constant from start)
-    scan_centered_inv: bool = True        # subtract per-scan mean before cosine L_inv
-    inv_cosine: bool = True               # scale-invariant 1 - cos (kills shrink shortcut)
-    # BYOL-style asymmetric predictor: L_inv = cos(inv_head(z_A), stopgrad(z_B)).
-    # Without it, a scan-centered cosine L_inv directly pulls the encoder into a
-    # shared low-D subspace (FM6: rank 23D -> 1.2D in exp57a).
-    inv_predictor: bool = False
-    # Unsupervised background gating for L_inv: only the keep_q lowest-|Delta E|
-    # tokens (sound metal) are aligned, so defect-edge scattering keeps its
-    # condition-specific contrast instead of being averaged away.
-    inv_trim_q: float = 0.75
-
-    # Data split protocol (DOWNSTREAM only)
-    # 'cross_specimen'  : 16-file Base Domain (Corrosion, Rivet_v1) -> 12 train / 4 val, 65 test
-    # 'cross_condition' : 24-file Base Domain (Corrosion, Rivet_v1, Rivet_v2) -> 18 train / 6 val, 57 test
-    # JEPA pretraining has no scope flag: it is label-free and always trains on
-    # every TDMS file under data_dir. `split_mode` only defines the downstream
-    # train/val/test roles (fit / telemetry / score) applied through the frozen
-    # encoder.
-    split_mode: str = "cross_specimen"
-    pretrain_scope: str = "all_files"     # 'all_files' (legacy) | 'source_only' (train+val) | 'train_only' (train split only)
-    val_files_count: int = 4              # cross_specimen val size carved from the base pool
-    holdout_specimen: str = ""            # if set, pretraining excludes this specimen entirely (LOSO folds)
-    pair_max_dist: Optional[int] = None   # staged curriculum: keep pairs with Hamming distance <= K (None = all)
-    batch_size: int = 256
-    num_partitions: int = 10    # K partitions per macro-cycle
-    samples_per_epoch: Optional[int] = None
-    grid_stride: int = 4        # 1 = all 72,900 pixels per C-scan; 4 = 4,624 px
-    epochs: int = 100
-    warmup_epochs: int = 10
-    early_stopping_patience: int = 15
-    early_stopping_metric: str = "composite"  # 'composite', 'val_auc', 'latent_snr', 'loss'
-    early_stopping_min_delta: float = 1e-4
-    # Only save best when R_eff >= ratio * max-R_eff-so-far (0 disables): a
-    # rank-degenerate val gain must not be counted as an improvement.
-    best_reff_floor_ratio: float = 0.5
-    eval_val_every: int = 1
-    lr: float = 4e-4
-    min_lr: float = 1e-5
-    weight_decay: float = 1e-4
+    # Objective (PLAN.md mục 5)
+    pred_loss_type: str = "normalized_l1"
+    use_ema_target: bool = True
     ema_momentum_start: float = 0.996
     ema_momentum_end: float = 0.999
-    use_ema_target: bool = True         # False: shared encoder as target (detached per step), no EMA teacher
-    sigreg_weight: float = 0.0          # >0: add SIGReg anti-collapse term on (centered) embeddings
+    use_vicreg: bool = True
+    var_weight: float = 0.5
+    cov_weight: float = 0.2
+    var_gamma: float = 1.0
+    scan_centered_vicreg: bool = True
+    sigreg_weight: float = 0.0
     sigreg_num_slices: int = 256
     sigreg_t_max: float = 3.0
     sigreg_t_steps: int = 17
-    sigreg_centered: bool = True        # apply SIGReg to per-scan-centered embeddings
-    seed: int = 42
-    mixed_precision: bool = True
-    grad_clip_norm: float = 1.0
-    resume_checkpoint: Optional[str] = None
-    # Divergence guard: stop when val loss rises far above its running best.
-    diverge_patience: int = 0     # 0 disables the guard
-    diverge_factor: float = 1.5
+    suff_weight: float = 0.0    # λ_s của L_suff (A3 sweep {0.03, 0.1, 0.3})
+    bt_weight: float = 0.0      # trọng số redundancy-reduction xuyên condition (arm C0/C1)
+    bt_lambda: float = 0.005    # hệ số hạng ngoài đường chéo của Barlow Twins
+    bt_mode: str = "full"       # "full" | "offdiag" (chỉ anti-collapse, không ép alignment)
+    care_weight: float = 0.0    # trọng số BCE của CARE-PECT (A4)
+    arm: str = "A1"
+    control: str = "real"       # real | const | shuf (C-const / C-shuf)
 
-    # Unified experiment directory paths
+    # Huấn luyện
+    epochs: int = 12
+    batch_size: int = 256
+    num_partitions: int = 10
+    samples_per_epoch: Optional[int] = None
+    lr: float = 4e-4
+    min_lr: float = 1e-5
+    weight_decay: float = 1e-4
+    grad_clip_norm: float = 1.0
+    mixed_precision: bool = True
+    warmup_epochs: int = 1
+
+    # Đường dẫn (giữ để driver cũ/editor còn tham chiếu không vỡ import)
     data_dir: str = "data"
     transform_csv: str = "data/ground_truth/raw_tdms_rotate_crop.csv"
-    exp_dir: Optional[str] = None
-    checkpoint_dir: Optional[str] = None
-    eval_dir: Optional[str] = None
-    visualizations_dir: Optional[str] = None
+    # Giữ nguyên tên các trường split cũ cho test hợp đồng còn lại; đường
+    # rebuild dùng `split_by_k` trong src/data/split.py, không dùng các trường này.
+    split_mode: str = "cross_specimen"
 
     def __post_init__(self) -> None:
-        """Reject unimplemented architecture switches at construction time."""
         if self.tokenizer_arch not in TOKENIZER_ARCHITECTURES:
             raise ValueError(
-                f"tokenizer_arch={self.tokenizer_arch!r} is not implemented; "
-                f"expected one of {sorted(TOKENIZER_ARCHITECTURES)}"
+                f"tokenizer_arch={self.tokenizer_arch!r} không tồn tại ở G1; "
+                f"chỉ còn {sorted(TOKENIZER_ARCHITECTURES)}"
             )
         if self.spatial_pool_mode not in SPATIAL_POOL_MODES:
             raise ValueError(
-                f"spatial_pool_mode={self.spatial_pool_mode!r} is not implemented; "
-                f"expected one of {sorted(SPATIAL_POOL_MODES)}"
+                f"spatial_pool_mode={self.spatial_pool_mode!r} không tồn tại ở G1; "
+                f"chỉ còn {sorted(SPATIAL_POOL_MODES)}"
             )
+        if self.arm not in ARMS:
+            raise ValueError(f"arm={self.arm!r} không hợp lệ; chọn một trong {ARMS}")
+        if self.control not in CONTROLS:
+            raise ValueError(f"control={self.control!r} không hợp lệ; chọn một trong {CONTROLS}")
+        if self.suff_weight < 0 or self.care_weight < 0 or self.sigreg_weight < 0 or self.bt_weight < 0:
+            raise ValueError("trọng số loss không được âm")
+        if self.bt_mode not in ("full", "offdiag"):
+            raise ValueError(f"bt_mode={self.bt_mode!r} không hợp lệ; chọn full|offdiag")
+
+
+def arm_config(
+    arm: str,
+    *,
+    seed: int = 42,
+    suff_weight: Optional[float] = None,
+    bt_weight: Optional[float] = None,
+    control: str = "real",
+    **overrides,
+) -> CrossConditionConfig:
+    """Config của một arm theo bảng PLAN.md mục 5.3.
+
+    A3 nhận `suff_weight` (mặc định 0.1, điểm giữa của sweep D13); các arm khác
+    bỏ qua tham số này trừ khi nó khác 0 một cách tường minh.
+    """
+    if arm not in ARMS:
+        raise ValueError(f"arm={arm!r} không hợp lệ; chọn một trong {ARMS}")
+    common: Dict[str, object] = {"arm": arm, "seed": int(seed), "control": control}
+    if arm == "A0":        # stop-grad only: không EMA, không regularizer
+        common.update(use_ema_target=False, use_vicreg=False)
+    elif arm == "A1":      # EMA + VICReg hiện tại
+        common.update(use_ema_target=True, use_vicreg=True)
+    elif arm == "A2":      # SIGReg thay EMA + VICReg
+        common.update(use_ema_target=False, use_vicreg=False, sigreg_weight=1.0)
+    elif arm == "A3":      # A1 + L_suff
+        common.update(
+            use_ema_target=True, use_vicreg=True,
+            suff_weight=0.1 if suff_weight is None else float(suff_weight),
+        )
+    elif arm == "A4":      # A1 + CARE-PECT
+        common.update(use_ema_target=True, use_vicreg=True, care_weight=1.0)
+    elif arm == "C0":      # A0 + redundancy-reduction chỉ ngoài đường chéo (anti-collapse thuần)
+        common.update(use_ema_target=False, use_vicreg=False, bt_mode="offdiag",
+                      bt_weight=0.005 if bt_weight is None else float(bt_weight))
+    elif arm == "C1":      # A0 + Barlow Twins đầy đủ trên cặp cùng toạ độ
+        common.update(use_ema_target=False, use_vicreg=False, bt_mode="full",
+                      bt_weight=0.005 if bt_weight is None else float(bt_weight))
+    common.update(overrides)
+    return CrossConditionConfig(**common)  # type: ignore[arg-type]

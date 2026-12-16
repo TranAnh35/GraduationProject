@@ -23,7 +23,7 @@ from lint_doc_budget import audit as audit_docs  # noqa: E402
 
 AGENTS = REPO / "AGENTS.md"
 CONFIG = CC / "configs" / "pipeline.json"
-AGENTS_BYTE_BUDGET = 3072
+AGENTS_BYTE_BUDGET = 4096  # nâng từ 3072 khi thêm mục "Cách làm việc và tài liệu" theo yêu cầu người dùng (2026-12-16)
 
 
 @contextlib.contextmanager
@@ -81,7 +81,9 @@ class TestReadmeConfigContract(unittest.TestCase):
         cls.cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
 
     def test_single_pipeline_entrypoint(self):
-        self.assertTrue((CC / "run_pipeline.py").is_file())
+        # Đường canonical đã bị xoá ở G0 (PLAN.md mục 9); còn duy nhất src/train.py.
+        self.assertTrue((CC / "train.py").is_file())
+        self.assertFalse((CC / "run_pipeline.py").exists())
 
     def test_training_contract(self):
         t = self.cfg["training"]

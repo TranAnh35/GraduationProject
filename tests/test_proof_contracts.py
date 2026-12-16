@@ -12,7 +12,10 @@ Each test names its theorem. Two kinds of check:
     quietly invalidating `star_blind`;
   * behavioural instances - the code must exhibit the property the theorem states
     (`na_fill_zero_inverts`, `per_scan_divisor_loses_amplitude`,
-    `gain_identifiable_on_background`, `pixel_metric_disagrees_with_detection`).
+    `gain_identifiable_on_background`).
+
+`pixel_metric_disagrees_with_detection` không còn được enforce: object AP đã bị xoá
+khỏi evaluator ở G0 (PLAN.md mục 9), nên không còn phía object để mirror.
 """
 
 import json
@@ -30,12 +33,7 @@ if str(REPO) not in sys.path:
 
 from src.configs.config import CrossConditionConfig  # noqa: E402
 from src.data.waveform_io import normalize_waveforms, normalize_waveforms_linear  # noqa: E402
-from src.evaluation.metrics import (  # noqa: E402
-    GroundTruthObject,
-    ObjectCandidate,
-    compute_confidence_ranked_object_ap,
-    evaluate_dense_anomaly,
-)
+from src.evaluation.estimator import evaluate_dense_anomaly  # noqa: E402
 
 LEAN = REPO / "proofs" / "Proofs"
 DEF_RE = r"def\s+{name}\s*:\s*(?:ℝ|ℕ)\s*:=\s*([0-9]+(?:\s*/\s*[0-9]+)?)"
@@ -48,7 +46,6 @@ ENFORCED_THEOREMS = (
     "na_fill_zero_inverts",
     "per_scan_divisor_loses_amplitude",
     "gain_identifiable_on_background",
-    "pixel_metric_disagrees_with_detection",
     # Current star-patch contract (Geometry section 5 / Ranking section 4).
     "centre_lattice_within",
     "reference_defect_contains_centre",
@@ -67,7 +64,8 @@ ENFORCED_THEOREMS = (
     "pipelineNorm_close",
     # Tokenizer / pipeline operator contracts (BlockContracts, OperatorSpecs, PipelineSpec).
     # Behavioural mirrors: TestPopulationZScoreContract below (numpy zscore path) and
-    # test_model_contract.py::test_patch_polarity_invariance (patchSign/alignPatchByCenter).
+    # tests/test_g1_core.py (patch polarity alignment on the residual in the new
+    # LocalContrastTokenizer, replacing the deleted test_model_contract mirror).
     "zscore_affine",
     "zscore_amplitude_lost",
     "recover_of_zscore",
@@ -214,22 +212,21 @@ class TestNaFillZeroInverts(unittest.TestCase):
 
     def test_single_class_slice_is_na(self):
         scores = np.linspace(0.0, 1.0, 100).reshape(10, 10)
-        result = evaluate_dense_anomaly(scores, np.zeros((10, 10), dtype=int))
+        result = evaluate_dense_anomaly(scores, np.zeros((10, 10), dtype=int), threshold=0.5)
         self.assertFalse(result.has_both_classes)
         self.assertIsNone(result.roc_auc)
-        self.assertIsNone(result.pr_auc)
         self.assertIsNone(result.average_precision)
         # `ap_chance` is the chance baseline, not an AP value to fill in.
         self.assertEqual(result.ap_chance, 0.0)
-        self.assertIsNone(result.to_dict()["pr_auc"], "a JSON table must carry null, not 0.0")
+        self.assertIsNone(result.to_dict()["average_precision"], "a JSON table must carry null, not 0.0")
 
     def test_two_class_slice_reports_a_value(self):
         scores = np.linspace(0.0, 1.0, 100).reshape(10, 10)
         truth = np.zeros((10, 10), dtype=int)
         truth[:5, :] = 1
-        result = evaluate_dense_anomaly(scores, truth)
+        result = evaluate_dense_anomaly(scores, truth, threshold=0.5)
         self.assertTrue(result.has_both_classes)
-        self.assertIsNotNone(result.pr_auc)
+        self.assertIsNotNone(result.average_precision)
 
 
 class TestPerScanDivisorLosesAmplitude(unittest.TestCase):
@@ -469,8 +466,9 @@ class TestAllowedPairCensus(unittest.TestCase):
         )
 
 
-class TestPixelMetricDisagreesWithDetection(unittest.TestCase):
-    """Pixel AP and object AP can point in opposite directions; never substitute one."""
+class TestPixelApReflectsRanking(unittest.TestCase):
+    """Phần pixel của `pixel_metric_disagrees_with_detection`: defect bị xếp dưới
+    vùng sound sáng phải cho AP thấp. Object AP đã bị xoá ở G0 nên không so nữa."""
 
     def test_small_defect_with_bright_sound_region(self):
         size = 40
@@ -481,19 +479,8 @@ class TestPixelMetricDisagreesWithDetection(unittest.TestCase):
         scores[25:32, 5:12] = 0.9      # 49 false-positive pixels on sound metal
 
         pixel = evaluate_dense_anomaly(scores, truth, threshold=0.5)
-        self.assertIsNotNone(pixel.pr_auc)
-        self.assertLess(pixel.pr_auc, 0.4, "pixel AP should be poor for this ranking")
-
-        candidates = {
-            "scan-0": [
-                ObjectCandidate(x=10.0, y=10.0, score=0.9),   # the real defect
-                ObjectCandidate(x=28.0, y=8.0, score=0.5),    # the bright sound region
-            ]
-        }
-        gts = {"scan-0": [GroundTruthObject(id="d0", x=10.0, y=10.0, radius_px=4.5)]}
-        obj = compute_confidence_ranked_object_ap(candidates, gts)
-        self.assertEqual(obj["object_ap"], 1.0)
-        self.assertGreater(abs(obj["object_ap"] - pixel.pr_auc), 0.5)
+        self.assertIsNotNone(pixel.average_precision)
+        self.assertLess(pixel.average_precision, 0.4, "pixel AP should be poor for this ranking")
 
 
 if __name__ == "__main__":

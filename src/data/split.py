@@ -1,7 +1,20 @@
 """
 Dataset splitting protocols and metadata parsing for PECT TDMS files.
 
-Two mutually exclusive source-domain protocols (selected by `split_mode`):
+Hai lớp split, không trộn lẫn:
+
+A. Split **theo condition** (hàm cũ, `get_canonical_train_val_test_splits`): chia 81 file
+   thành Train/Val/Test theo một `split_mode`. Đây là split của đường canonical cũ.
+
+B. Split **theo số trục lệch k** (`split_by_k`, `leave_one_cell_out`): giữ nguyên một
+   source pool 16 file (2 specimen × 2 sensor × 2 waveform × 2 liftoff) và chia 65 file
+   còn lại theo số trục nằm ngoài miền nguồn. Đây là split của đường rebuild.
+
+`split_by_k` KHÔNG chia source pool: nó trả `source_pool` (16 file) và `test` (65 file,
+chia k=1..4). Chọn siêu tham số dùng `leave_one_cell_out(source_pool)`; train cuối cùng
+dùng cả 16 file.
+
+Hai protocol cũ (selected by `split_mode`):
 
 1. 'cross_specimen' (legacy, default for backward compatibility):
    Base Domain = Sensor in [Hall_Air_Core, Hall_Pot_Core], Waveform in
@@ -17,11 +30,37 @@ Two mutually exclusive source-domain protocols (selected by `split_mode`):
    all three specimens). Both protocols are deterministic given `seed`.
 """
 
+import hashlib
+import itertools
 import random
+from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from pathlib import Path
+from typing import Dict, List, Sequence, Tuple
 
 SPLIT_MODES = ("cross_specimen", "cross_condition")
+
+# Gốc repo: src/data/split.py -> parents[2]. Dùng cho fingerprint ổn định.
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# Thứ tự trục cố định: dùng cho tên nhóm, fingerprint và bảng báo cáo.
+AXIS_ORDER: Tuple[str, ...] = ("sensor", "waveform", "liftoff", "specimen")
+
+# Toàn bộ mức của factorial 81 = 3 × 3 × 3 × 3. Pin tường minh để lỗi metadata
+# (một file lạc) làm split fail thay vì âm thầm tạo một ô mới.
+AXIS_LEVELS: Dict[str, Tuple[str, ...]] = {
+    "sensor": ("Hall_Air_Core", "Hall_Pot_Core", "TMR"),
+    "waveform": ("Square", "Gaussian", "Chirp"),
+    "liftoff": ("z1", "z2", "z3"),
+    "specimen": ("Corrosion", "Rivet_v1", "Rivet_v2"),
+}
+
+# Số file kỳ vọng theo k cho từng split_mode, đã kiểm bằng mã hoá 2×2×2×2 / 3×3×3.
+_EXPECTED_COUNTS: Dict[str, Dict[int, int]] = {
+    "cross_specimen": {0: 16, 1: 32, 2: 24, 3: 8, 4: 1},
+    "cross_condition": {0: 24, 1: 36, 2: 18, 3: 3},
+}
+
 
 # Specimens that belong to the source (Base) Domain under each protocol.
 _BASE_SPECIMENS = {
@@ -254,3 +293,173 @@ def get_canonical_shift_files(
                 target_files.append(fp)
 
     return sorted(source_files), sorted(target_files)
+
+def base_levels(split_mode: str = "cross_specimen") -> Dict[str, Tuple[str, ...]]:
+    """Mức của miền nguồn cho từng trục, theo `split_mode`."""
+    check_split_mode(split_mode)
+    return {
+        "sensor": _BASE_SENSORS,
+        "waveform": _BASE_WAVEFORMS,
+        "liftoff": _BASE_LIFTOFFS,
+        "specimen": _BASE_SPECIMENS[split_mode],
+    }
+
+
+def deviating_axes(meta: Dict[str, str], split_mode: str = "cross_specimen") -> Tuple[str, ...]:
+    """Các trục của `meta` nằm ngoài miền nguồn, theo `AXIS_ORDER`."""
+    base = base_levels(split_mode)
+    return tuple(axis for axis in AXIS_ORDER if meta[axis] not in base[axis])
+
+
+def _normalise_path(path: str) -> str:
+    """Đường dẫn tương đối repo, dạng POSIX; fingerprint không phụ thuộc chỗ checkout."""
+    candidate = Path(path)
+    try:
+        candidate = candidate.resolve().relative_to(_REPO_ROOT)
+    except (ValueError, OSError):
+        pass
+    return candidate.as_posix()
+
+
+def _path_fingerprint(paths: Sequence[str]) -> str:
+    """sha256 trên danh sách đường dẫn đã chuẩn hoá; phát hiện membership drift."""
+    digest = hashlib.sha256()
+    for path in sorted(_normalise_path(p) for p in paths):
+        digest.update(path.encode("utf-8"))
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def split_by_k(
+    file_list: Sequence[str],
+    split_mode: str = "cross_specimen",
+) -> Dict[str, object]:
+    """Chia 81 file thành `source_pool` và test theo số trục lệch k.
+
+    Kiểm tra cứng, theo thứ tự:
+
+    1. Mỗi file có đủ 4 trường metadata và mọi mức thuộc `AXIS_LEVELS`.
+    2. Tập ô factorial quan sát được == tích Đề-các 3×3×3×3 (không thiếu, không thừa).
+    3. Số file theo k khớp `_EXPECTED_COUNTS[split_mode]`.
+
+    Trả về dict JSON-friendly; `fingerprint` là sha256 của toàn bộ membership.
+    """
+    check_split_mode(split_mode)
+    if not file_list:
+        raise ValueError("file_list rỗng")
+
+    base = base_levels(split_mode)
+    cells: Dict[Tuple[str, ...], str] = {}
+    for fp in file_list:
+        meta = extract_file_metadata(fp)
+        unknown = {axis: meta[axis] for axis in AXIS_ORDER if meta[axis] not in AXIS_LEVELS[axis]}
+        if unknown:
+            raise ValueError(f"Metadata không hợp lệ cho {fp}: {unknown}")
+        key = tuple(meta[axis] for axis in AXIS_ORDER)
+        if key in cells:
+            raise ValueError(f"Ô factorial trùng {key}: {cells[key]} và {fp}")
+        cells[key] = fp
+
+    expected = set(itertools.product(*(AXIS_LEVELS[axis] for axis in AXIS_ORDER)))
+    observed = set(cells)
+    if observed != expected:
+        raise ValueError(
+            "Inventory không đúng factorial 81 ô: "
+            f"thiếu={len(expected - observed)}, thừa={len(observed - expected)}"
+        )
+
+    source_pool: List[str] = []
+    groups: Dict[int, Dict[str, List[str]]] = OrderedDict()
+    for key, fp in cells.items():
+        axes = tuple(
+            axis for axis, value in zip(AXIS_ORDER, key) if value not in base[axis]
+        )
+        if not axes:
+            source_pool.append(fp)
+            continue
+        groups.setdefault(len(axes), {}).setdefault("+".join(axes), []).append(fp)
+
+    counts: Dict[str, int] = {"source_pool": len(source_pool)}
+    for k in sorted(groups):
+        counts[f"k={k}"] = sum(len(fps) for fps in groups[k].values())
+
+    expected_counts = _EXPECTED_COUNTS[split_mode]
+    got_by_k = {0: len(source_pool)}
+    for k in expected_counts:
+        if k:
+            got_by_k[k] = sum(len(fps) for fps in groups.get(k, {}).values())
+    if got_by_k != expected_counts:
+        raise AssertionError(
+            f"Số file theo k lệch kỳ vọng cho {split_mode}: {got_by_k} != {expected_counts}"
+        )
+
+    test_by_specimen: Dict[str, List[str]] = {}
+    for k in groups:
+        for fps in groups[k].values():
+            for fp in fps:
+                specimen = extract_file_metadata(fp)["specimen"]
+                test_by_specimen.setdefault(specimen, []).append(fp)
+
+    return {
+        "protocol": f"k_axis_holdout:{split_mode}",
+        "axis_order": list(AXIS_ORDER),
+        "base_levels": {axis: list(levels) for axis, levels in base.items()},
+        "n_files": len(cells),
+        "source_pool": sorted(source_pool),
+        "test": {
+            f"k={k}": sorted(fp for fps in groups[k].values() for fp in fps)
+            for k in sorted(groups)
+        },
+        "test_groups": {
+            f"k={k}": {label: sorted(fps) for label, fps in sorted(groups[k].items())}
+            for k in sorted(groups)
+        },
+        "test_by_single_axis": {
+            label: sorted(fps) for label, fps in sorted(groups.get(1, {}).items())
+        },
+        "test_by_specimen": {
+            specimen: sorted(fps) for specimen, fps in sorted(test_by_specimen.items())
+        },
+        "counts": counts,
+        "fingerprint": _path_fingerprint(list(file_list)),
+    }
+
+
+def leave_one_cell_out(source_pool: Sequence[str]) -> List[Dict[str, object]]:
+    """8 fold trên source pool: mỗi fold giữ 1 ô `(sensor, waveform, liftoff)` = 2 file.
+
+    Val có tổ hợp condition chưa thấy nhưng mọi mức của mọi trục đều đã thấy. Dùng cho
+    early stop và chọn siêu tham số; không chạm test.
+    """
+    if not source_pool:
+        raise ValueError("source_pool rỗng")
+
+    cells: Dict[Tuple[str, str, str], List[str]] = {}
+    for fp in source_pool:
+        meta = extract_file_metadata(fp)
+        cell = (meta["sensor"], meta["waveform"], meta["liftoff"])
+        cells.setdefault(cell, []).append(fp)
+
+    if len(cells) != 8:
+        raise ValueError(f"source pool phải có đúng 8 ô condition, nhận {len(cells)}")
+
+    folds: List[Dict[str, object]] = []
+    for index, cell in enumerate(sorted(cells)):
+        val = sorted(cells[cell])
+        train = sorted(
+            fp for other, fps in cells.items() if other != cell for fp in fps
+        )
+        if len(val) != 2 or len(train) != 14:
+            raise AssertionError(
+                f"Fold {index} phải là 14 train / 2 val, nhận {len(train)} / {len(val)}"
+            )
+        folds.append(
+            {
+                "fold": index,
+                "val_cell": dict(zip(("sensor", "waveform", "liftoff"), cell)),
+                "train": train,
+                "val": val,
+                "val_fingerprint": _path_fingerprint(val),
+            }
+        )
+    return folds

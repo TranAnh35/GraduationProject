@@ -11,7 +11,7 @@ Features:
 import os
 import random
 from concurrent.futures import ThreadPoolExecutor
-from typing import List, Dict, Tuple, Optional, Callable
+from typing import List, Dict, Tuple, Optional, Callable, Sequence
 import numpy as np
 import torch
 from torch.utils.data import Dataset
@@ -57,6 +57,7 @@ class PairedPECTDataset(Dataset):
         canonical_cache: Optional[Dict[str, str]] = None,
         self_pairs: bool = False,
         pair_max_dist: Optional[int] = None,
+        allowed_file_pairs: Optional[Sequence[Tuple[str, str]]] = None,
         progress_callback: Optional[Callable[[int, int, str], None]] = None,
     ):
         super().__init__()
@@ -168,6 +169,19 @@ class PairedPECTDataset(Dataset):
                             if dist == 0 or dist > pair_max_dist:
                                 continue
                         self.directed_pairs.append((scan_list[i], scan_list[j]))
+
+        # Giới hạn ở các cặp file được phép (src/data/pairs.py) khi được truyền.
+        # Họ S của G1 trùng với cặp cùng-specimen mà vòng lặp trên đã dựng;
+        # bộ lọc này chỉ cắt các cặp đổi cả bốn nhân tố khỏi luật allowed-pair.
+        if allowed_file_pairs is not None:
+            keep = set(allowed_file_pairs)
+            before = len(self.directed_pairs)
+            self.directed_pairs = [
+                (sa, sb) for sa, sb in self.directed_pairs
+                if (sa["file_path"], sb["file_path"]) in keep
+            ]
+            if not self.directed_pairs:
+                raise ValueError("allowed_file_pairs không khớp cặp nào trong dataset")
 
         num_pairs = len(self.directed_pairs)
         print(f"Loaded {len(self.scans_by_specimen)} specimens with total {num_pairs} directed condition pairs (A -> B != B -> A).")

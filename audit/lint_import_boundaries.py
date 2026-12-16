@@ -40,18 +40,9 @@ LEVELS = {
 }
 
 # "<module> -> <imported package>": why the inversion is tolerated today.
-BASELINE = {
-    "src.downstream.feature_uda -> pipeline":
-        "legacy UDA feature path reuses pipeline.evaluation helpers",
-    "src.evaluation.checkpoint_registry -> pipeline":
-        "the registry resolves upstream run directories through pipeline paths",
-    "src.evaluation.downstream_benchmarks -> downstream":
-        "evaluation scores the downstream heads (layer 2 vs 3)",
-    "src.evaluation.score -> pipeline":
-        "score() is invoked by the pipeline and shares its path helpers",
-    "src.models.legacy_inference -> pipeline":
-        "legacy checkpoint loader reuses the pipeline config",
-}
+# Rỗng từ G1: ba inversion cũ (downstream/feature_uda, evaluation/downstream_benchmarks,
+# models/legacy_inference) đã bị xoá cùng module của chúng. Ratchet chỉ thu hẹp từ đây.
+BASELINE = {}
 
 
 def module_name(path: Path, root: Path):
