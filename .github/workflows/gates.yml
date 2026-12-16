@@ -1,13 +1,12 @@
 # First CI in this repository: the data-free subset of the local gate.
 #
-# Why not everything: the full suite needs 27.9 GB of TDMS data, a CUDA box and a
+# Why not everything: the full suite needs the TDMS data, a CUDA box and a
 # hard-coded conda interpreter, so it cannot be hermetic in a hosted runner. What
 # *can* run on every push is the whole static layer plus the tests that need no
-# data: doc/link/budget lints, import boundaries, the Lean<->code contracts and the
+# data: doc/link lints, import boundaries, the split-protocol contract and the
 # metric differential tests.
 #
-# No torch: `src/data/__init__.py` re-exports the paired dataset lazily, so
-# `src.data.waveform_io` (numpy only) imports without the training stack.
+# No torch: nothing in the fast subset imports the training stack.
 #
 # `AGENTS.md` is tracked; the doc-link lint target is part of the repo.
 #
@@ -55,11 +54,11 @@ jobs:
         run: pip install --quiet numpy scipy scikit-learn rich nptdms ruff
       - name: Static gates
         run: |
-          python audit/lint_doc_budget.py
           python audit/lint_import_boundaries.py --root .
+          python audit/lint_doc_links.py --repo-root .
           python -m ruff check --no-cache src tests audit
       - name: Fast tests (no data, no GPU)
         run: |
           python -m unittest discover -s tests -p 'test_import_boundaries.py'
-          python -m unittest discover -s tests -p 'test_proof_contracts.py'
+          python -m unittest discover -s tests -p 'test_split_protocol.py'
           python -m unittest discover -s tests -p 'test_metric_differential.py'

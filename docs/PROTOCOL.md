@@ -1,0 +1,123 @@
+# PROTOCOL — dữ liệu, split và kế hoạch gate
+
+Cách dữ liệu được chia và thứ tự các gate thực nghiệm. Quyết định thiết kế ở
+[DESIGN.md](DESIGN.md); lịch sử đo ở [JOURNAL.md](JOURNAL.md).
+
+---
+
+## 1. Dữ liệu
+
+81 file TDMS = 3 specimen × 3 sensor × 3 waveform × 3 liftoff. Tên file được parse
+bởi `extract_file_metadata` (`src/data/split.py`); inventory phải đủ đúng factorial
+81 ô — `split_by_k` fail cứng khi thiếu/trùng ô hoặc metadata không parse được.
+
+### 1.1 Split (`split_by_k`)
+
+- **source_pool**: 16 file = mức base của mỗi trục
+  (`Hall_Air_Core, Hall_Pot_Core` × `Square, Gaussian` × `z1, z3` ×
+  `Corrosion, Rivet_v1`) — tức 2×2×2×2.
+- **test**: 65 file còn lại chia theo số trục lệch k so với base:
+
+| k | Số ô | File/ô | Tổng | Nội dung |
+|---:|---:|---:|---:|---|
+| 1 | 4 | 8 | 32 | TMR / Chirp / z2 / Rivet_v2, mỗi trục 8 file |
+| 2 | 6 | 4 | 24 | cặp trục |
+| 3 | 4 | 2 | 8 | gần ngoài miền hoàn toàn |
+| 4 | 1 | 1 | 1 | `Rivet_v2 + TMR + Chirp + z2` |
+
+Báo cáo dạng bảng theo k. k=4 chỉ 1 file nên là giai thoại, không phải headline.
+Kết quả có `fingerprint` sha256 trên membership — dùng để phát hiện drift.
+
+### 1.2 Pair (`build_pairs`, `src/data/pairs.py`)
+
+Chỉ dựng trong source pool. Luật allowed-pair: hai file phân biệt, đổi 1–3
+nhân tố, giữ ít nhất 1 nhân tố.
+
+| Họ | Định nghĩa | Số cặp (16 file) | Dùng ở |
+|---|---|---:|---|
+| S | cùng specimen, đổi 1–3 condition | 112 | pretrain (duy nhất) |
+| C | cùng condition, đổi specimen | 16 | chưa dùng |
+| M | đổi cả specimen và condition | 96 | chưa dùng |
+
+Tổng 224 cặp. C/M không dùng vì F8: defect 3 specimen gần như rời nhau — dense
+trên cặp đổi specimen là không xác định (K3). `train.py` chỉ truyền họ S vào
+`PairedPECTDataset` qua `allowed_file_pairs`.
+
+### 1.3 Val trong train (`leave_one_cell_out`)
+
+8 fold trên 16 file pool: mỗi fold giữ 1 ô `(sensor, waveform, liftoff)` = 2 file
+làm val (14 train / 2 val). Val có tổ hợp condition chưa thấy, mọi mức trục đều đã
+thấy. Dùng cho early stop/chọn siêu tham số. CLI: `--fold -1` (mặc định, train cả
+16) hoặc `--fold 0..7`.
+
+### 1.4 LOSO nội bộ
+
+2 fold trên chính 16 file train: train trên 8 file của specimen này, đo trên 8
+file của specimen kia. Tín hiệu "specimen mới" sớm nhất, không chạm test; phép
+thử shortcut toạ độ.
+
+## 2. Kế hoạch gate
+
+Bốn gate G0–G3. **Trạng thái sau cắt tỉa 2026-12-17:** G0 và phần lớn G1 đã chạy
+và có kết quả trong `experiments/rebuild/`; toàn bộ driver đã bị xoá nên các số
+đó không tái lập được từ code hiện tại (bản driver ở commit `388ee83`). G2/G3
+chưa chạy.
+
+### G0 — Evaluator và baseline — **ĐÃ CHẠY**
+
+Đã có: `src/evaluation/estimator.py` (dense duy nhất), `src/evaluation/baselines.py`
+(B1/B2/B3), `src/data/background.py`, `split_by_k`/`leave_one_cell_out`.
+Kết quả: `experiments/rebuild/G0.md` + `g0_baselines.json`.
+
+### G1 — Tokenizer, encoder, objective — **ĐÃ CHẠY (một phần)**
+
+Đã có trong `src/`: tokenizer 129 kênh một nhánh không residual, predictor không
+`c_B`, `L = pred + VICReg`, `RebuildTrainer`, CLI `src/train.py`. Đã chạy các arm
+A0–A4/C-const/C-shuf/SIGReg/BT — tất cả đã bị xoá khỏi code sau khi kết luận
+(JOURNAL). Kết quả: `experiments/rebuild/G1*.md`, `p0_tokenizer_*.json`,
+`latent_suite_*.json`, `collapse_diag_*.json`.
+
+**Vị trí hiện tại:** chưa arm/objective nào chứng minh được giá trị training so
+với encoder ngẫu nhiên RND cùng tokenizer (JOURNAL 2026-12-16, hai lần đo).
+Hướng đi tiếp theo **chưa chốt** — xem "Câu hỏi mở".
+
+### G2 — Ablation và dọn code — **ĐANG LÀM (dọn code xong phần src/)**
+
+Đã xoá: toàn bộ `experiments/drivers/`, `src/models/adaptation/`,
+`src/models/legacy_inference/`, `src/downstream/`, `src/utils/`,
+`src/pipeline/{protocols,model_types}.py`, `src/configs/{pipeline,
+pretraining_scope}.json`, `audit/lint_doc_budget.py`, `tests/test_{context_audit,
+proof_contracts}.py`. `src/` còn 24 module ≈ 2.8k dòng.
+
+Còn lại của G2: quyết định phạm vi Lean mới (xem `proofs/README.md`), cập nhật
+`AGENTS.md` + CI (`gates.yml`).
+
+### G3 — Kết luận — chưa chạy
+
+LOSO 3 fold specimen, label permutation, bảng k đầy đủ, báo cáo cuối
+`experiments/rebuild/final.md`.
+
+## 3. Rủi ro và điều kiện dừng
+
+| Rủi ro | Xác suất | Dấu hiệu | Hành động |
+|---|---|---|---|
+| Tín hiệu 0.5% không học được | cao | trained ≈ RND ở lớp 2 | dừng nhánh latent, chuyển hẳn sang nền + residual (B2) |
+| `L_suff`/CARE học tầm thường | đã xảy ra | AP không tăng dù loss về 0 | đã loại khỏi code |
+| 16 file train quá ít | trung bình | LOSO nội bộ về chance | báo cáo trung thực, không mở rộng test |
+| k=4 chỉ 1 file | chắc chắn | — | không dùng làm headline |
+| Alignment không mang thông tin | trung bình | trained ≈ RND | xem hướng đi bên dưới |
+
+## 4. Câu hỏi mở
+
+Theo nhật ký 2026-12-16, JEPA training như hiện tại không cộng thêm giá trị đo
+được so với encoder ngẫu nhiên trên cả tokenizer residual lẫn không-residual.
+Ba hướng đang mở, **chưa chốt**:
+
+- **(A)** Sửa tokenizer (ứng viên: biến thể V1 bỏ căn dấu cũ) rồi sàng lọc
+  objective bằng cổng tương đối so với RND.
+- **(B)** Bỏ latent training; phát triển trực tiếp trên token + đầu đọc.
+- **(C)** Đặt lại giả định alignment tầng patch (predictor dự đoán cùng toạ độ
+  giữa hai condition có thể là bài toán không có nghiệm ổn định — K2).
+
+Quy tắc: hướng mới phải ghi vào DESIGN.md/PROTOCOL.md trước khi train; mọi so
+sánh "tốt hơn" phải qua đủ ba lớp đánh giá ở DESIGN.md mục 6 và control RND.

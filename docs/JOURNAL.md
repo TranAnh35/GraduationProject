@@ -1,0 +1,247 @@
+# JOURNAL — nhật ký thực nghiệm PECT-JEPA
+
+Nhật ký các quyết định và số đo theo thời gian. Mục đã bị thay thế được đánh
+dấu **[THAY THẾ]**; số liệu dẫn tới driver đã bị xoá ghi **[driver đã xoá]** —
+bản driver nằm ở commit `388ee83`, JSON đầu ra còn trong `experiments/rebuild/`
+và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
+[DESIGN.md](DESIGN.md) và [PROTOCOL.md](PROTOCOL.md).
+
+---
+
+- 2026-12-16: tách nhánh `rebuild/core` từ `work/consolidated@ef98d0d`; Lean gate xanh (6906 job,
+  249 theorem, 0 `sorryAx`).
+- 2026-12-16: bản 1 của kế hoạch. Chốt D1–D9.
+- 2026-12-16: bản 2. Bỏ metadata khỏi encoder (D3); bỏ pair C/M khỏi G2 (D12); bỏ trimmed loss;
+  thêm A4 (CARE-PECT); chuyển ngưỡng từ Otsu sang phân vị FPR; thêm bảng dọn code và điều kiện
+  dừng; viết lại toàn bộ theo dạng kế hoạch.
+- 2026-12-16: bản 3. Chốt Q1–Q3 (D13–D15): sweep `λ_s`; `experiments/` read-only, không tái lập số
+  cũ; reconstruction là điều kiện. Gộp 5 gate thành 4 gate G0–G3, mỗi gate có danh sách file cụ
+  thể. Bỏ gate tái lập canonical (không cần nữa vì số cũ không được trích dẫn).
+- 2026-12-16: **G0 xong** **[driver đã xoá]**. `src/evaluation/estimator.py` (dense duy nhất, ngưỡng bắt buộc,
+  không Otsu/object/FROC/sizing), `src/evaluation/baselines.py` (B1/B2/B3),
+  `src/data/background.py`, `split_by_k`/`leave_one_cell_out` trong `src/data/split.py`
+  (16/32/24/8/1). Xoá canonical: `src/run_pipeline.py`, `src/evaluate.py`, 17 file
+  `src/pipeline/` + `deployment/`, các file eval cũ; giữ tạm
+  `downstream_benchmarks`/`visualizations`/`cscan_extractor` cho tới G1. Kết quả baseline ở
+  `experiments/rebuild/G0.md`: B1 AP/chance 1.52–1.89 theo k, B2 1.28–2.20; B3 (prior toạ độ)
+  đạt AP 0.85–0.88 trên specimen đã thấy nhưng 0.087 (AUC 0.835, prior gộp) trên Rivet_v2 —
+  latent phải thắng cả B2 lẫn không rớt về B3 mới có ý nghĩa. Không specimen nào cho thấy
+  đảo cực nghiêm trọng (AUC định hướng ≤ 0.63, `G0.md:22-33`). 5 test nhanh xanh.
+- 2026-12-16: **G1 triển khai xong, verdict tạm ở fold 0** **[driver đã xoá]**. Token 129 kênh một nhánh +
+  căn dấu theo patch (`src/models/tokenizer.py`), bỏ `c_B`/AdaLN/obs/L_inv khỏi predictor
+  và model, `L_suff` + CARE-PECT + control const/shuf trong
+  `src/models/cross_condition_jepa.py`, `src/data/pairs.py` (S/C/M = 112/16/96, luật giữ
+  ≥1 nhân tố), trainer mới `src/pipeline/trainer.py`, CLI mới `src/train.py`. Xoá:
+  `pretraining/`, `downstream/`, `legacy_inference/`, 3 file evaluation cũ, 7 test cũ;
+  `src/` còn 4.879 dòng. Kết quả val fold 0 (train 14/val 2, `experiments/rebuild/G1.md`):
+  A0 0.117, A2 0.090, C-const 0.085, C-shuf 0.085, A1 0.060, A3 (λ=0.03/0.1/0.3)
+  0.050/0.053/0.057 dù `L_suff` về 0.021/0.0026/0.0012, A4 0.025; B1 0.013, B2 0.026.
+  Đọc: sweep `L_suff` phẳng (latent đủ biên độ nhưng AP không tăng — bộ chấm Mahalanobis
+  không khai thác được kênh đó), A4 tệ nhất, và cả hai control thắng chính A1. Mọi CI
+  chồng lấp nhau (n=2 file val) nên chưa có arm nào được công nhận thắng C-const theo
+  exit của mục 8; đang chạy nốt 7 fold LOCO cho A0/A1/A2/C-const trước phán quyết cuối.
+- 2026-12-16: **G1 verdict cuối (CV 8 fold, 16 file val, `experiments/rebuild/G1_cv.md`)**
+  **[driver đã xoá]**.
+  A0 0.088 [0.048, 0.135], A1 0.064 [0.040, 0.091], C-const 0.056 [0.033, 0.081],
+  A2 0.055 [0.035, 0.079]. Ghép cặp theo file: A1 − C-const = +0.0078 AP (thắng 10/16),
+  A0 − C-const = +0.0317 (thắng 10/16, trung bình bị vài file kéo), A0 − A1 thắng 8/16.
+  Kết luận: **không arm nào thắng C-const một cách thuyết phục** — alignment mang tín
+  hiệu biên nhưng yếu, regularizer (VICReg/SIGReg) không giúp, A3/A4 bị loại. Theo exit
+  của mục 8, nhánh JEPA không đạt gate; hướng chính cho G2 là S2 (nền + residual, tức
+  phát triển từ B2) thay vì thêm ngân sách cho alignment. A0 được giữ làm ứng viên latent
+  duy nhất nếu cần đối chứng ở G3.
+- 2026-12-16: **người dùng chọn tăng ngân sách chạy lại trước khi phán quyết**
+  **[driver đã xoá]**.
+  12 epoch với partition K=10 chỉ là ~1.2 lượt duyệt dữ liệu, nên chưa loại trừ việc
+  arm chưa hội tụ. Chạy lại A0/A1/A1_const ở 40 epoch (~4 lượt duyệt) trên cả 8 fold
+  (`experiments/rebuild/g1_arms_e40_fold<f>.json`), cùng seed/estimator;
+  A2/A3/A4 không chạy lại vì A2 đã âm so với C-const ở CV 12 epoch và `L_suff` đã về
+  ~0 ở ngân sách cũ. Quyết định cuối theo bảng CV 40 epoch: nếu A1 vẫn không thắng
+  C-const thuyết phục thì dừng JEPA, chuyển S2.
+- 2026-12-16: **đánh giá được viết lại (mục 6 mới); verdict G1 ở hai mục trên bị hoãn**
+  **[THAY THẾ — đọc theo thiết kế 3 lớp hiện hành]**. Người dùng phản biện: một downstream head đo không đủ chất lượng latent, và loss
+  phải được xem trước khi downstream. Đã viết lại `PLAN.md` mục 6 thành ba lớp
+  (động lực huấn luyện → chẩn đoán latent → nhiều đầu đọc D1/D2/D3 + control RND)
+  và triển khai `experiments/drivers/eval_latent_suite.py` **[driver đã xoá]**. Kết quả trên checkpoint
+  fold 0 (12 epoch, stride fit 4 / eval 2) lật ngược cách đọc cũ:
+  encoder ngẫu nhiên chưa train giữ amplitude Ridge R² = 0.997 và đạt D1 AP 0.100,
+  trong khi A1 đã train có R² = −0.186, A2 −0.083, A3 (λ=0.3) 0.001; A0 giữ R² = 0.993
+  nhưng retrieval cùng toạ độ vẫn ở mức chance cho mọi arm (top-1 ≤ 1.7% so với
+  chance 0.35%). Ở lớp 1, A1 có `pred_loss` tăng 0.26 → 0.65 và `cov_loss` tăng
+  0.017 → 0.25 với đuôi rất phẳng
+  (tail_std ≈ 0.001–0.003) — tức huấn luyện ổn định hội tụ về một nghiệm xấu cho
+  alignment, không phải dao động. A0 đạt `pred_loss` 0.006 nhưng target là chính encoder
+  đã detach nên chỉ số này tự thoả mãn, không đọc được như bằng chứng bất biến. Mọi
+  verdict downstream rút ra trước khi đọc bảng này đều bị hoãn.
+- 2026-12-16: **chẩn đoán lớp 1 hoàn tất** (`experiments/drivers/diagnose_training.py` **[driver đã xoá]**,
+  fold 0, 12 epoch, held-out = 14 cặp val×train cùng specimen, `heldout_pred` tại
+  epoch 0 cho cả ba arm cùng 1.1513 rồi rơi xuống 0.05–0.09 ở epoch 1):
+  A0 giảm đơn điệu train 0.29 → 0.006 và held-out → 0.0066 — alignment khái quát
+  sang file chưa thấy, nhưng suite cho thấy latent A0 ≈ phép chiếu ngẫu nhiên của
+  token (amplitude R² 0.993 như RND, downstream ≈ RND): predictor học được vì token
+  đã được chuẩn hoá theo nền ở tầng tokenizer, encoder không cần học thêm bất biến.
+  A1 ngược lại: held-out chạm đáy ở epoch 1 (0.053) rồi **tăng** lên 0.64 và phẳng
+  ở đó, train pred 0.18 (epoch 3) → 0.64 (epoch 12); `ema_drift` đạt đỉnh 3.82 ở
+  epoch 3 rồi giảm xuống 0.70, `grad_norm` = inf ở epoch 1 và 3 (các bước này bị
+  AMP scaler bỏ qua). Cơ chế đọc được: VICReg ép latent giãn đều chiều (var hinge
+  từ 0.94 xuống 0.02, effective rank 42) bằng chi tiết waveform đặc thù condition,
+  khiến latent của B không còn đoán được từ A nữa — objective tự phá alignment mà
+  nó tuyên bố học. C-const cho held-out đo theo target hằng (driver đã sửa để đo
+  lại theo target thật ở các lần chạy sau) nên chỉ đọc nội bộ được. Kết luận chẩn
+  đoán: (i) tokenizer đang làm phần việc bất biến, không phải JEPA;
+  (ii) VICReg scan-centered hiện tại có hại rõ ràng ở lớp 1-2;
+  (iii) retrieval cùng toạ độ gần chance ở mọi arm nên chưa arm nào học được bất
+  biến cục bộ thật. Vòng objective tiếp theo (khi được duyệt) phải qua cổng lớp 1-2:
+  held-out pred giảm đơn điệu, amplitude R² không dưới RND, retrieval vượt chance
+  nhiều lần — trước khi tốn ngân sách train dài và downstream.
+- 2026-12-16: **đảo thứ tự thực nghiệm theo góp ý của người dùng: cách ly tokenizer
+  trước, objective sau** **[THAY THẾ một phần — pha 0 đã chạy, xem các mục sau]**. Ba điểm được ghi nhận: (1) chưa có cơ sở đặt ngưỡng retrieval
+  tuyệt đối ở lần áp dụng đầu tiên — ngưỡng tuyệt đối bị đình chỉ (`PLAN.md` mục 6.5),
+  cổng chuyển sang so sánh tương đối với RND cùng tokenizer sau khi có phân phối tham
+  chiếu; (2) B3 giữ nguyên nhưng đổi vai trò thành kiểm tra liều–đáp ứng của VICReg
+  (0 / liều thấp / liều cũ của A1) để thực sự trả lời VICReg có tác dụng hay có hại;
+  (3) bằng chứng hiện có (A0 ≈ RND ở lớp 2) cho thấy phần lớn tính bất biến đo được
+  nằm ở tokenizer, nên các thử nghiệm objective trên tokenizer hiện tại có thể vô
+  ích nếu trần của tokenizer tự nó đã thấp. Thứ tự mới: pha 0 cách ly tokenizer bằng
+  encoder ngẫu nhiên (các biến thể: nền median cục bộ vs nền góc toàn scan, căn dấu
+  có/không, chia `ptp(b)` có/không, z-score từng probe) đo retrieval percentile,
+  condition decodability và trần D3; pha 1 sàng lọc objective chỉ trên tokenizer
+  thắng pha 0; diễn giải cuối bắt buộc tách đóng góp của tokenizer và của training
+  (trained phải hơn RND cùng tokenizer, nếu không training không cộng thêm gì).
+- 2026-12-16: **rút gọn tokenizer sau phản biện về độ phức tạp nền** **[THAY THẾ — tokenizer
+  hiện hành là bản không residual, xem mục 2026-12-16 "bỏ residual" bên dưới]**. Việc tích hợp
+  V5/V6 (căn dấu toàn scan, kênh nền, đường ống `ref_a`/`ref_b`, head `L_suff` trên
+  `z`, arm B*) bị dừng và gỡ bỏ: các thành phần này lấy thông tin không nằm trong
+  chính patch đầu vào, chồng cơ chế nền lên một hệ thống đã lấy nền làm trung tâm,
+  và thay đổi đồng thời tokenizer lẫn objective khiến không tách được nhân quả.
+  Tokenizer giữ dạng đơn giản nhất có bằng chứng: trừ nền median trong patch,
+  chia `ptp` của nền patch, kênh biên độ, không căn dấu, 129 kênh. Loạt sàng lọc
+  objective dở dang bị xoá output; checkpoint chẩn đoán cũ (A0/A1/C-const fold 0)
+  giữ làm bằng chứng lớp 1. Mọi cơ chế nền mới sau này phải qua ablation độc lập
+  thắng dạng đơn giản này trên cùng phép đo trước khi được đưa vào code.
+- 2026-12-16: **bỏ residual khỏi tokenizer (quyết định của người dùng)**. Token mới giữ
+  nguyên waveform gốc: `s * x_p / ptp(b)` với `b` = median trong patch chỉ để đo dấu
+  (đỉnh trội của `b`, xử lý TMR ngược cực) và thang `ptp(b)`; cộng kênh log-biên độ.
+  Không trừ nền, không `ref`, không kênh phụ. Trần của encoder ngẫu nhiên trên
+  tokenizer mới (suite, `latent_suite_RND_noresid_fold{0,3}.json`): fold 0 D3 AP
+  0.298 (cao nhất từng đo ở fold này) nhưng D1 Mahalanobis sụp (0.014) và effective
+  rank chỉ 2.0 — nền dùng chung chi phối latent ngẫu nhiên; fold 3 mọi đầu đọc đều
+  gần chance (D3 0.022). Đọc: bỏ residual tự nó không giải quyết bài toán, nhưng nó
+  đặt lại đúng vai trò cho JEPA — học cách tách nhiễu defect khỏi nền PECT gốc thay
+  vì được tokenizer trừ sẵn. Các thử nghiệm trước (G0, chẩn đoán lớp 1, pha 0,
+  audit waveform) giữ nguyên giá trị bằng chứng cho tokenizer residual và cho lựa
+  chọn thiết kế; chúng không bị xoá bỏ mà là cơ sở để biết residual-only không đủ.
+- 2026-12-16: **thí nghiệm quyết định trained-vs-RND trên tokenizer không-residual
+  (fold 0+3, A0 stop-grad 12 epoch, cùng đầu đọc D1/D2/D3 và cùng tokenizer với
+  RND)** **[driver đã xoá]**. `pred_loss` train tăng (fold 0: 0.41 → 0.65; fold 3: 0.40 → 0.21 ở
+  epoch 6 → 0.38) ngay cả không có VICReg — alignment trên waveform thô khó hơn
+  hẳn trên residual. Kết quả val: fold 0 trained D1/D2/D3 = 0.009/0.112/0.198 so
+  với RND 0.014/0.110/0.298 (trained kém hơn ở D1 và D3); fold 3 trained
+  0.011/0.012/0.044 so với RND 0.011/0.012/0.022 (hoà ở D1/D2, hơn nhẹ ở D3 trên
+  2 file). Effective rank của latent trained là 1.0–1.1 (nền dùng chung chi phối).
+  Kết luận theo cổng đã đăng ký: **JEPA training như hiện tại không cộng thêm giá
+  trị đo được so với encoder ngẫu nhiên, trên cả hai tokenizer residual và
+  không-residual.** Mọi so sánh trần-đầu-vào trước đây (D3 của RND qua các biến
+  thể tokenizer) chỉ đo độ mạnh thông tin đầu vào cho đầu đọc tuyến tính, không
+  phải bằng chứng giá trị của training — các kết luận đó được giới hạn lại đúng
+  phạm vi này. Hướng đi tiếp theo phải được quyết định tường minh: hoặc objective
+  khiến held-out pred giảm thật trên waveform thô, hoặc bỏ JEPA-training và phát
+  triển tokenizer + đầu đọc trực tiếp.
+- 2026-12-16: **sàng lọc anti-collapse xuyên condition (C0 off-diagonal / C1 full
+  Barlow-Twins trên cặp cùng toạ độ, fold 0+3, 12 epoch, tokenizer không-residual)**
+  **[driver đã xoá]**.
+  Lớp 1 thay đổi hẳn: held-out pred của C0/C1 giảm xuống 0.031–0.052 ở cả hai fold
+  (A0 đối chứng: 0.72 và 0.38), train pred xuống 0.034–0.053 — BT gỡ được tắc nghẽn
+  tối ưu của alignment trên waveform thô. Lớp 2 không qua: effective rank của C0 là
+  1.09 ở cả hai fold (PC1 95.5% phương sai) dù η² của PC1 theo file chỉ còn 0.004–0.005
+  (chiều chủ đạo đã bất biến condition nhưng không mang defect: AUC của 5 PC đầu
+  đều ≈ 0.50); C1 rank 2.43/1.52, η² PC1 0.57/0.32. Lớp 3 so với RND cùng tokenizer:
+  fold 0 C0 thắng nhẹ D1/D2 nhưng thua D3 (0.254 so với 0.298), C1 thắng D3 (0.321)
+  nhưng thua D1/D2; fold 3 mọi đầu đọc đều gần chance và không phân biệt trained/RND.
+  Kết luận: BT sửa được tối ưu alignment nhưng latent vẫn sụp chiều và chưa chứng
+  minh được giá trị downstream vượt encoder ngẫu nhiên; không arm nào qua cổng đầy
+  đủ ở mục 6.5, không train dài. Sụp đổ còn lại nằm ở chỗ một chiều bất biến duy
+  nhất thoả mãn cả pred_loss lẫn BT — cần lực ép phân bổ thông tin defect qua nhiều
+  chiều, không phải chỉ decorrelate.
+- 2026-12-16 (thu hồi): **hướng "ép latent chứa nội dung defect" bị rút lại theo
+  phê bình của người dùng**. JEPA học bản chất PECT; defect là việc của downstream
+  task huấn luyện trên latent đã học, không phải mục tiêu của pretraining. Ép
+  mục tiêu defect/biên độ vào loss pretraining biến JEPA thành giám sát phụ và
+  là thiên kiến trong cách trình bày trước đây; câu kết ở mục trên ("cần lực ép
+  phân bổ thông tin defect") bị giới hạn đúng phạm vi đó và không còn là hướng
+  đi. Tokenizer hiện tại được giữ nguyên. Việc làm lại từ đầu: phân tích cơ chế
+  sụp đổ bên trong objective/kiến trúc/tối ưu (bất biến của normalized-L1 theo
+  probe, target stop-grad cùng trọng số, predictor không condition, đường tắt
+  theo vị trí/nội suy probe kề, hình học đầu vào của tokenizer) bằng chẩn đoán
+  không dùng metric defect/downstream làm tiêu chí chính; chỉ khi cơ chế rõ mới
+  thiết kế objective mới. Các hướng/đánh giá cũ không bị xoá nhưng không được
+  dùng làm tiền đề cho vòng phân tích này.
+- 2026-12-16: **chẩn đoán sụp đổ biểu diễn (theo góp ý của người dùng)**
+  **[driver đã xoá]**.
+  `experiments/drivers/diagnose_collapse.py` trên latent train của A0
+  không-residual fold 0 và RND cùng tokenizer: trained có effective rank 1.01
+  (PC1 chiếm 99.55% phương sai), RND là 1.98 (PC1 66.8%); eta² theo nhóm file
+  của PC1 là 0.86 (trained) và 0.71 (RND) — hướng chủ đạo của latent là chữ ký
+  file/condition, không phải defect (AUC defect của 5 PC đầu đều ≈ 0.50 ở cả
+  hai). Kết luận: sụp đổ có hai nguồn cộng lại — tokenizer thô để nền dùng
+  chung chi phối (RND đã rank ~2), và tối ưu JEPA làm trầm trọng thêm
+  (rank ~2 → ~1). Vì vậy không thể kết luận tokenizer hiện tại ổn hay không
+  khi model đang sụp đổ; mọi đánh giá tokenizer bằng encoder đã train đều bị
+  nhiễu này. Trong các arm đã đo, chỉ cấu hình VICReg đầy liều giữ được rank
+  cao (42) nhưng lại phá held-out alignment và amplitude — tức anti-collapse
+  hiện tại đánh đổi sai chiều. Vòng sửa tiếp theo phải lấy phổ latent làm
+  chỉ tiêu chính: anti-collapse tác động trực tiếp lên quan hệ A/B cùng toạ độ
+  (vd redundancy-reduction xuyên condition) thay vì giãn phương sai vô điều
+  kiện trong scan, và chỉ tiêu qua cổng là rank không sụp dưới RND, eta² của
+  PC1 theo file giảm, đồng thời held-out pred vẫn giảm.
+- 2026-12-16: **pha 0 hoàn tất, dừng triển khai để bàn hướng (theo quyết định của
+  người dùng)** **[driver đã xoá]**. Báo cáo đầy đủ: `experiments/rebuild/P0.md`; số thô:
+  `experiments/rebuild/p0_tokenizer_fold{0,3}.json`. Ba kết quả chính: retrieval
+  percentile ở mọi biến thể đều 0.49–0.55 (chance 0.50) nên phép đo này không
+  phân biệt được tokenizer nào; bỏ căn dấu (V1) thắng V0 về trần D3 ở cả hai fold
+  và hai mức đọc nhưng độ lớn phụ thuộc fold mạnh; trần tokenizer thấp và dao
+  động theo fold (randenc D3 AP 0.26–0.28 ở fold 0, 0.02 ở fold 3) trong khi JEPA
+  đã train phá xuống 0.058 ở fold 0. Ba hướng đang mở cho quyết định tiếp theo:
+  (A) sửa tokenizer (V1) rồi sàng lọc objective bằng cổng tương đối so với RND;
+  (B) bỏ latent training, phát triển trực tiếp trên token + đầu đọc;
+  (C) đặt lại giả định alignment tầng patch. Chưa quyết; không train thêm cho tới
+  khi hướng được chốt và ghi vào mục 5–6 của kế hoạch này.
+- 2026-12-16: **pha 0 hoàn tất trên fold 0 và 3** (`experiments/drivers/run_p0_tokenizer.py` **[driver đã xoá]**,
+  `experiments/rebuild/p0_tokenizer_fold{0,3}.json`, encoder ngẫu nhiên seed 999):
+  (i) retrieval percentile ở mọi biến thể và cả hai fold đều 0.49–0.55 (chance 0.5),
+  top-1 ≤ 1.4% — kể cả raw token thô; phép đo này hiện không phân biệt được biến thể
+  nào (sàn hiệu ứng), nên nó không được dùng làm cổng chọn tokenizer, chỉ giữ làm
+  chẩn đoán âm tính: nội dung patch tại cùng toạ độ xuyên sensor/liftoff gần như
+  không truy hồi được bằng cosine trên feature tâm ở bất kỳ tokenizer nào đã thử.
+  (ii) Trần D3 (linear probe trên val) phụ thuộc fold rất mạnh: fold 0 đạt 0.259 (V1,
+  bỏ căn dấu) và 0.279 (V4, z-score) ở mức randenc so với 0.063 của V0, nhưng fold 3
+  mọi biến thể chỉ 0.010–0.023. Hướng bỏ căn dấu thắng V0 ở cả hai fold và cả hai mức
+  đọc (raw: 0.116/0.015 và 0.014/0.010; randenc: 0.259/0.063 và 0.023/0.0095) nên được
+  chọn làm ứng viên tokenizer cho pha 1, với độ lớn thắng lợi chưa khẳng định được
+  ngoài hai fold này. (iii) Condition probe trên val một ô đơn lẻ bị suy biến (mỗi
+  trục chỉ có một mức trong val) nên chỉ đọc được sau khi gộp CV.
+  Kết luận pha 0: trần tokenizer thấp và dao động theo fold; bước tiếp theo có ý
+  nghĩa là sàng lọc objective trên V1 (và V0 làm đối chiếu) với cổng tương đối so
+  với RND cùng tokenizer, trên ít nhất hai fold, trước khi bất kỳ train dài nào.
+- 2026-12-16: **sàng lọc anti-collapse xuyên condition bổ sung — kết quả fold 0+3 đã
+  ghi ở mục "sàng lọc anti-collapse" phía trên; không lặp lại.**
+- 2026-12-17: **checkpoint + cắt tỉa lớn (theo đánh giá ngoài và quyết định của
+  người dùng).** Commit `388ee83` chốt toàn bộ trạng thái G0/G1/BT làm mốc rollback.
+  Sau đó xoá: toàn bộ 30 driver `experiments/drivers/` (kể cả 7 driver lõi tái lập
+  PLAN và 2 audit vật lý — người dùng chọn xoá hết, chấp nhận mất khả năng tái lập,
+  bản driver khôi phục được từ `388ee83`); `src/configs/{pipeline,pretraining_scope}.json`;
+  `src/models/{adaptation,legacy_inference}/`; `src/downstream/`; `src/utils/`;
+  `src/pipeline/{protocols,model_types}.py`; `audit/lint_doc_budget.py`;
+  `tests/test_{context_audit,proof_contracts}.py`. `src/` từ ~27.5k dòng còn 24 module
+  ≈ 2.8k dòng. `config.py` viết lại: bỏ toàn bộ preset arm/control, `L_suff`, CARE,
+  SIGReg, Barlow-Twins — objective còn `pred + VICReg`, cờ `--no-ema`/`--no-vicreg`.
+  `split.py` chỉ còn `split_by_k` + `leave_one_cell_out`. Tests viết lại:
+  `test_split_protocol` (pin split_by_k/LOCO trên cây giả lập), `test_g1_core`
+  (tokenizer/model/pairs), `test_train_cli_contract` (CLI mới), ngưỡng
+  `test_import_boundaries` hạ 30→20. Quyết định phụ: **D14 cũ (`experiments/`
+  read-only) bị thay thế** — drivers là code nên xoá được; artifact JSON/log trong
+  `experiments/rebuild/` giữ lại làm bằng chứng nhưng không còn driver tái lập.
+  Contract Lean↔code tạm gãy (`Geometry.lean` cite `pipeline.json` đã xoá);
+  người dùng yêu cầu **xây dựng lại phạm vi Lean** thay vì vá — xem `proofs/README.md`.
+  Tài liệu tách: `PLAN.md` → index + trạng thái; nội dung vào `docs/{DESIGN,
+  PROTOCOL,JOURNAL}.md`.

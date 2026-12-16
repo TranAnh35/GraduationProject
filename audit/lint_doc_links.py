@@ -23,6 +23,10 @@ SKIP_PREFIXES = ("http://", "https://", "mailto:", "#", "data:", "tel:")
 
 DEFAULT_DOCS = [
     "AGENTS.md",
+    "PLAN.md",
+    "docs/DESIGN.md",
+    "docs/PROTOCOL.md",
+    "docs/JOURNAL.md",
 ]
 
 
