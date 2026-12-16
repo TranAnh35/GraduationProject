@@ -1,17 +1,43 @@
 # PECT — chứng minh hình thức (Lean 4 + Mathlib)
 
-Chân lý duy nhất là `Proofs/*.lean` và `Proofs/Axioms.lean`. File này chỉ ghi cách dựng và cách
-kiểm tra; kết luận chọn hướng nằm trong `Proofs/Ranking.lean` (phân biệt rõ contract legacy
-và contract star-patch hiện tại ở §4). Trạng thái thực nghiệm của từng tiền đề chịu tải nằm ở
-`PREMISES.md`, số đo thô ở `premise_measurements.json` (script: `proofs/measure_premises.py`).
+Chân lý duy nhất là `Proofs/*.lean` và `Proofs/Axioms.lean`. File này chỉ ghi cách dựng, cách
+kiểm tra, và **phạm vi hiện hành sau khi xây dựng lại 2026-12-17**. Trạng thái thực nghiệm của
+từng tiền đề chịu tải nằm ở `PREMISES.md`, số đo thô ở `premise_measurements.json` (script:
+`proofs/measure_premises.py`).
+
+## Phạm vi sau tái cấu trúc (2026-12-17)
+
+Nguyên tắc: Lean hậu kiểm cho **hợp đồng sống** — tổ hợp/đếm, bất biến chuẩn hoá, định danh
+của bài toán dự đoán, hình học che phủ — chứ không spec lại implementation đã chết.
+
+**Giữ (17 module):** `Foundation` (phương trình nền + pipeline hợp), `Setup` (đếm/đo lường),
+`Normalization` (chuẩn hoá per-scan xoá biên độ), `Geometry` (che phủ không gian, contract
+star-patch hiện tại ở §5), `Objective` (minimiser/residual/variance floor + bản ε-robust),
+`Downstream` (metric), `ConditionLattice` (split/pair strata/finite difference — khớp
+`split_by_k`/`build_pairs` hiện hành), `PredictorClasses` (blind vs conditioned),
+`BlockContracts`, `OperatorSpecs`, `OptimizationDynamics`, `LossGuarantees` (normalized-L1),
+`SpatialContrast`, `DataProcessing`, `PipelineSpec`, `Identifiability`, `WedgeBank`.
+
+**Đã xoá:** `Ranking` (so sánh 4 contract input legacy — phần sống đã nằm ở `Geometry` §5),
+`OptimizerSpecs` (đóng form Adam/momentum — toán generic, không premise nào phụ thuộc),
+`FourierShift` + `TimeAlignment` (máy móc shift/DFT của nhánh phổ tokenizer đã xoá),
+mục SIGReg trong `LossGuarantees` (regularizer đã xoá khỏi code). Tất cả khôi phục được từ
+commit `388ee83`.
+
+**Còn nợ tài liệu:** `BlockContracts`/`PipelineSpec` còn mô tả một phần operator của
+tokenizer cũ (z-score + anchors); `PipelineSpec.lean` đầu file đã đánh dấu phần retired.
+`Setup.grid_card = 90300` lệch 1 điểm so với 90299 stream thật (P6, không ảnh hưởng bất đẳng
+thức). Mirror test `tests/test_proof_contracts.py` đã xoá cùng đợt cắt tỉa — hằng số
+`grid_stride`/`star_radii` hiện chỉ được pin bởi `tests/test_g1_core.py`; khôi phục mirror
+cho các hằng số còn lại là việc tiếp theo của lớp Lean.
 
 ## Dựng
 
 ```powershell
 $env:PATH = "C:\Users\VoDanhDay\.elan\bin;$env:PATH"
 cd proofs
-lake build                          # toàn bộ 20 module trong Proofs.*; gồm WedgeBank
-lake env lean Proofs/Axioms.lean    # in axiom của toàn bộ 251 định lý
+lake build                          # toàn bộ module trong Proofs.*
+lake env lean Proofs/Axioms.lean    # in axiom của toàn bộ định lý (229)
 ```
 
 `lake exe cache get` **không** chạy được trong sandbox Windows này: initializer
@@ -23,7 +49,7 @@ chiếu axiom audit.
 
 ## Kiểm tra "không có sorry"
 
-`Proofs/Axioms.lean` in `#print axioms` cho **mọi** định lý của bản phát triển (251/251).
+`Proofs/Axioms.lean` in `#print axioms` cho **mọi** định lý của bản phát triển (229/229).
 
 ## Cấu trúc
 

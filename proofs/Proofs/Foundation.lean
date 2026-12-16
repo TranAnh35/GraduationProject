@@ -4,10 +4,10 @@
 This module is the entry point of the formalisation. Everything else is either
 
 * a concrete instance of the operators defined here (the `L1` specification modules:
-  `DataProcessing`, `BlockContracts`, `OperatorSpecs`, `OptimizerSpecs`, `PipelineSpec`,
+  `DataProcessing`, `BlockContracts`, `OperatorSpecs`, `PipelineSpec`,
   `WedgeBank`), or
 * an analysis of one consequence of the fundamental problem (`Objective`,
-  `PredictorClasses`, `Identifiability`, `SpatialContrast`, `Geometry`, `Ranking`), or
+  `PredictorClasses`, `Identifiability`, `SpatialContrast`, `Geometry`), or
 * a metric-level fact about downstream readouts (`Downstream`).
 
 ## The fundamental equation
@@ -31,8 +31,7 @@ scan B from the context latent of scan A. At the scalar reduction used throughou
 conditioned (a condition token is given) and factorised (a blind core predictor plus a
 separate observation head). Section 3 characterises the optimum of the blind problem
 and the non-identifiability of the conditioned problem; the training dynamics on the
-curvature spectrum of this problem are in `OptimizationDynamics`, and the optimizer
-recurrences that move along it are in `OptimizerSpecs`.
+curvature spectrum of this problem are in `OptimizationDynamics`.
 
 ## Layers
 

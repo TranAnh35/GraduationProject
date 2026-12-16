@@ -81,7 +81,7 @@ A0–A4/C-const/C-shuf/SIGReg/BT — tất cả đã bị xoá khỏi code sau k
 với encoder ngẫu nhiên RND cùng tokenizer (JOURNAL 2026-12-16, hai lần đo).
 Hướng đi tiếp theo **chưa chốt** — xem "Câu hỏi mở".
 
-### G2 — Ablation và dọn code — **ĐANG LÀM (dọn code xong phần src/)**
+### G2 — Ablation và dọn code — **ĐANG LÀM (dọn code + Lean xong)**
 
 Đã xoá: toàn bộ `experiments/drivers/`, `src/models/adaptation/`,
 `src/models/legacy_inference/`, `src/downstream/`, `src/utils/`,
@@ -89,8 +89,9 @@ Hướng đi tiếp theo **chưa chốt** — xem "Câu hỏi mở".
 pretraining_scope}.json`, `audit/lint_doc_budget.py`, `tests/test_{context_audit,
 proof_contracts}.py`. `src/` còn 24 module ≈ 2.8k dòng.
 
-Còn lại của G2: quyết định phạm vi Lean mới (xem `proofs/README.md`), cập nhật
-`AGENTS.md` + CI (`gates.yml`).
+Lean đã xây dựng lại phạm vi (2026-12-17): 17 module giữ lại, 4 module +
+phần SIGReg xoá, `lake build` xanh, 229 định lý không `sorryAx` — chi tiết
+`proofs/README.md`. `AGENTS.md` + CI (`gates.yml`) đã cập nhật.
 
 ### G3 — Kết luận — chưa chạy
 

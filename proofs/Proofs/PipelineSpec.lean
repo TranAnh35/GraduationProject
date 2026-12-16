@@ -15,11 +15,15 @@ The pipeline stages, in execution order, with the module that specifies each:
    Specified in `Proofs/DataProcessing.lean` (any linear resample loses
    information) and `Proofs/Normalization.lean` (per-scan divisors destroy
    absolute amplitude).
-2. **Per-probe z-score + anchors** (`src/models/tokenizer.py`): specified in
+2. **Per-probe z-score + anchors** (`src/models/tokenizer.py`): *retired* —
+   the current tokenizer (`docs/DESIGN.md` §4.1) is the 129-channel
+   sign-aligned waveform token without z-score; the theorems below about
+   `pipelineNorm`/`zscore` describe that retired stage and are kept only as
+   the record of why it was dropped.  Specified in
    `Proofs/BlockContracts.lean` (affine invariance, amplitude erasure).
 3. **Encoder / predictor / losses**: specified in
    `Proofs/PredictorClasses.lean` (minimisers), `Proofs/LossGuarantees.lean`
-   (normalised-L1 invariance, SIGReg zero set) and
+   (normalised-L1 invariance) and
    `Proofs/OptimizationDynamics.lean` (learning order).
 4. **Readout**: specified in `Proofs/SpatialContrast.lean`
    (centre-minus-ring contrast properties).

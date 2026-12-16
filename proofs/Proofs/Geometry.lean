@@ -15,7 +15,7 @@ the legacy direction comparison.  The four legacy contracts are:
 The **current** `cross_condition` implementation is different: a local concentric-star patch
 (radii 2, 4, 7 px around the patch centre, `CrossConditionConfig.star_radii`) whose centres lie
 on a square lattice of pitch `patchStride = 4` px (`grid_stride` in
-`src/configs/pipeline.json`).  Section 5 formalises that contract: the centre lattice alone
+`src/configs/config.py`, `CrossConditionConfig`).  Section 5 formalises that contract: the centre lattice alone
 covers the plane within `2*sqrt(2)` px, which resolves the reference defect but not the
 smallest (3 mm) one; sufficiency for the smallest defects, if any, must come from the
 off-centre ring probes and is not claimed here.
@@ -201,8 +201,8 @@ positive statement below (which uses centres only) is a valid lower bound for th
 set; the negative statement for the smallest defect is scoped to centres only and does **not**
 claim the full 25-probe patch misses it. -/
 
-/-- Patch-centre pitch in pixels: `training.grid_stride` of `src/configs/pipeline.json`
-(and the `CrossConditionConfig.grid_stride` default). -/
+/-- Patch-centre pitch in pixels: `grid_stride` of `CrossConditionConfig` in
+`src/configs/config.py`. -/
 noncomputable def patchStride : ℝ := 4
 
 /-- Current star ring radii in pixels (`CrossConditionConfig.star_radii = (2, 4, 7)`). -/

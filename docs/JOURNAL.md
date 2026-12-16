@@ -245,3 +245,11 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   người dùng yêu cầu **xây dựng lại phạm vi Lean** thay vì vá — xem `proofs/README.md`.
   Tài liệu tách: `PLAN.md` → index + trạng thái; nội dung vào `docs/{DESIGN,
   PROTOCOL,JOURNAL}.md`.
+  **Cùng ngày — Lean đã xây dựng lại xong:** xoá `Ranking` (so sánh 4 contract
+  legacy), `OptimizerSpecs` (đóng form Adam/momentum generic), `FourierShift` +
+  `TimeAlignment` (nhánh phổ/alignment của tokenizer cũ), mục SIGReg trong
+  `LossGuarantees`; sửa `Geometry.lean` cite `pipeline.json` → `config.py`;
+  tái tạo `Axioms.lean` (229 định lý, 0 `sorryAx`, `lake build` xanh 4300 jobs);
+  cập nhật `PREMISES.md` (P6/P7/P9 — P9 nay khớp `split_by_k` nguyên trạng),
+  `proofs/README.md` (phạm vi + nợ tài liệu), ngưỡng CI 205→220. Khôi phục mọi
+  phần đã xoá từ `388ee83`.

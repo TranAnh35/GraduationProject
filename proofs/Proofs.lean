@@ -13,19 +13,15 @@ questions the project asks:
 | `Proofs/Geometry.lean`      | whether a token can ever see the object at all |
 | `Proofs/Objective.lean`     | what a masked-prediction objective can and cannot learn on this data, plus the interaction-robust (ε) versions of its minimiser/residual/variance-floor theorems |
 | `Proofs/Downstream.lean`    | which downstream metric answers which question, and how they disagree |
-| `Proofs/Ranking.lean`       | which of the four input contracts survives the necessary conditions |
 | `Proofs/ConditionLattice.lean` | the train/val/test partition, pair strata by Hamming distance, interaction differences |
 | `Proofs/PredictorClasses.lean` | blind vs condition-token-conditioned predictors: what each forces the encoder to keep |
 | `Proofs/BlockContracts.lean` | operator identities (audit level; not evidence of architectural benefit) |
 | `Proofs/OptimizationDynamics.lean` | gradient-descent dynamics on the diagonal quadratic surrogate: learning order and steps-to-epsilon |
 | `Proofs/OperatorSpecs.lean` | implementation-matched operator specs: peak-sign alignment, batch centering with fallback, hinge units, relu |
-| `Proofs/OptimizerSpecs.lean` | momentum and Adam state machines: closed forms and degenerate cases (no convergence claim) |
-| `Proofs/LossGuarantees.lean` | normalised-L1 affine invariance and the finite SIGReg zero set |
-| `Proofs/TimeAlignment.lean` | circular time shifts, per-waveform peak alignment, mass preservation |
+| `Proofs/LossGuarantees.lean` | normalised-L1 affine invariance |
 | `Proofs/SpatialContrast.lean` | centre-minus-ring readout: affine background cancellation, centre-defect pass-through, temporal-only non-identifiability, masking identifiability criteria |
 | `Proofs/DataProcessing.lean` | resampling 500->128 always loses information (rank-nullity); decimation exact loss/losslessness conditions |
 | `Proofs/PipelineSpec.lean` | composed loader+tokeniser normalisation affine invariance and its quantitative stability bound; linear stage compositions stay lossy; specimen transfer non-identifiability |
-| `Proofs/FourierShift.lean` | DFT magnitude invariance under circular time shifts via additive characters |
 | `Proofs/Identifiability.lean` | pair-attribution impossibility, factorial main-effect identification, linear-readout invariance characterisation, amplitude/shape factorisation |
 | `Proofs/WedgeBank.lean`     | the exact trained wedge mask bank (16 partitions of the 25 probes) |
 
@@ -48,7 +44,7 @@ The one-line result:
 * of the four legacy contracts only the dense `cross_condition` input satisfies surface
   coverage, object resolution and target resolution, so its empirical failure must be
   attributed to the objective, not to the input; the current star-patch contract's input
-  profile is stated separately in `Proofs/Ranking.lean` §4 and is *not* that theorem;
+  profile is stated in `Proofs/Geometry.lean` §5 and is *not* that theorem;
 * with a bounded condition×specimen interaction `|I| ≤ ε`, the exact conclusions degrade
   quantitatively, not catastrophically: minimiser shift ≤ ε, excess risk ≤ |C|·|P|·ε²,
   residual condition drift ≤ 4ε, variance-floor leak ≥ 9991/10000 − ε (cross-term);
@@ -73,18 +69,14 @@ import Proofs.Normalization
 import Proofs.Geometry
 import Proofs.Objective
 import Proofs.Downstream
-import Proofs.Ranking
 import Proofs.ConditionLattice
 import Proofs.PredictorClasses
 import Proofs.BlockContracts
 import Proofs.OptimizationDynamics
 import Proofs.OperatorSpecs
-import Proofs.OptimizerSpecs
 import Proofs.LossGuarantees
-import Proofs.TimeAlignment
 import Proofs.SpatialContrast
 import Proofs.DataProcessing
 import Proofs.PipelineSpec
-import Proofs.FourierShift
 import Proofs.Identifiability
 import Proofs.WedgeBank

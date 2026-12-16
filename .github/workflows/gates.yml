@@ -41,7 +41,7 @@ jobs:
           lake build
           lake env lean Proofs/Axioms.lean > /tmp/axioms.txt 2>&1
           ! grep -q sorryAx /tmp/axioms.txt
-          test "$(grep -Ec 'depends on axioms|does not depend on any axioms' /tmp/axioms.txt)" -ge 205
+          test "$(grep -Ec 'depends on axioms|does not depend on any axioms' /tmp/axioms.txt)" -ge 220
 
   fast:
     runs-on: ubuntu-latest
