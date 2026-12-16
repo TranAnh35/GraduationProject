@@ -24,8 +24,8 @@ star-patch hiện tại ở §5), `Objective` (minimiser/residual/variance floor
 mục SIGReg trong `LossGuarantees` (regularizer đã xoá khỏi code). Tất cả khôi phục được từ
 commit `388ee83`.
 
-**Còn nợ tài liệu:** `BlockContracts`/`PipelineSpec` còn mô tả một phần operator của
-tokenizer cũ (z-score + anchors); `PipelineSpec.lean` đầu file đã đánh dấu phần retired.
+**Còn nợ tài liệu:** `BlockContracts` còn giữ các lemma z-score generic — chúng
+vẫn được `normalizedL1_affine` (loss sống) dùng nên không phải code chết;
 `Setup.grid_card = 90300` lệch 1 điểm so với 90299 stream thật (P6, không ảnh hưởng bất đẳng
 thức). Mirror test `tests/test_proof_contracts.py` đã xoá cùng đợt cắt tỉa — hằng số
 `grid_stride`/`star_radii` hiện chỉ được pin bởi `tests/test_g1_core.py`; khôi phục mirror
@@ -37,7 +37,7 @@ cho các hằng số còn lại là việc tiếp theo của lớp Lean.
 $env:PATH = "C:\Users\VoDanhDay\.elan\bin;$env:PATH"
 cd proofs
 lake build                          # toàn bộ module trong Proofs.*
-lake env lean Proofs/Axioms.lean    # in axiom của toàn bộ định lý (229)
+lake env lean Proofs/Axioms.lean    # in axiom của toàn bộ định lý (227)
 ```
 
 `lake exe cache get` **không** chạy được trong sandbox Windows này: initializer
@@ -49,7 +49,7 @@ chiếu axiom audit.
 
 ## Kiểm tra "không có sorry"
 
-`Proofs/Axioms.lean` in `#print axioms` cho **mọi** định lý của bản phát triển (229/229).
+`Proofs/Axioms.lean` in `#print axioms` cho **mọi** định lý của bản phát triển (227/227).
 
 ## Cấu trúc
 

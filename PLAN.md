@@ -20,8 +20,8 @@ song song.
 **Đường chạy duy nhất:** `python -m src.train` → `src/train.py` →
 `src/pipeline/trainer.py` (`RebuildTrainer`). Không còn đường canonical.
 
-**Code:** `src/` 24 module ≈ 2.8k dòng. Cây phụ thuộc:
-`configs, utils < data < models, evaluation < downstream < pipeline`.
+**Code:** `src/` 20 module ≈ 2.4k dòng. Cây phụ thuộc:
+`configs, utils < data < models < pipeline`.
 
 **Quyết định còn sống** (chi tiết ở DESIGN.md mục 3):
 
@@ -34,9 +34,11 @@ song song.
   thí nghiệm tương ứng không thắng control (JOURNAL).
 - Split duy nhất: `split_by_k` → 16 file pool + 65 test theo k=1..4;
   `leave_one_cell_out` → 8 fold val; pretrain chỉ họ S (112 cặp).
-- Eval: `src/evaluation/estimator.py` + `baselines.py` (B1/B2/B3); **chưa có
-  driver chấm** — mọi driver đã xoá, cần viết lại driver đánh giá lớp 2/3 khi
-  quay lại thực nghiệm.
+- Eval: **đã xoá toàn bộ** `src/evaluation/` + `src/data/background.py` +
+  `tests/test_metric_differential.py` (2026-12-17, quyết định của người dùng:
+  các đánh giá trước bị thiên kiến, không còn giá trị tham khảo). Khi quay lại
+  thực nghiệm phải viết lại estimator + driver chấm từ đầu; định nghĩa
+  baseline B1/B2/B3 và protocol 3 lớp giữ ở DESIGN.md mục 6 làm spec.
 
 **Kết luận nghiên cứu hiện tại:** JEPA training như đã thử **không chứng minh
 được giá trị so với encoder ngẫu nhiên** trên cả hai tokenizer (JOURNAL
@@ -53,7 +55,6 @@ lại (xem `proofs/`).
 
 ```
 python -m unittest discover -s tests -p "test_import_boundaries.py"
-python -m unittest discover -s tests -p "test_metric_differential.py"
 python -m unittest discover -s tests -p "test_split_protocol.py"
 python audit/lint_import_boundaries.py --root .
 python audit/lint_doc_links.py --repo-root .

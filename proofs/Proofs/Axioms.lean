@@ -11,9 +11,10 @@ none).  Any occurrence of `sorryAx` in this list means a proof is incomplete, so
 guard against silent `sorry`s.
 
 Regenerated 2026-12-17 after the scope rebuild: `Ranking`, `OptimizerSpecs`,
-`FourierShift`, `TimeAlignment` and the SIGReg section of `LossGuarantees` were
-removed together with the code they specified (see `docs/JOURNAL.md`;
-recoverable from commit `388ee83`).
+`FourierShift`, `TimeAlignment`, the SIGReg section of `LossGuarantees` and the
+retired `pipelineNorm` composition of `PipelineSpec` were removed together with
+the code they specified (see `docs/JOURNAL.md`; recoverable from commit
+`388ee83`).
 -/
 import Proofs
 
@@ -256,10 +257,8 @@ import Proofs
 #print axioms PECT.decimateEven_injective_on_even_support
 
 -- PipelineSpec
-#print axioms PECT.pipelineNorm_affine
 #print axioms PECT.sup'_abs_close
 #print axioms PECT.normalizeByPeak_close
-#print axioms PECT.pipelineNorm_close
 #print axioms PECT.linear_stage_composition_kernel_nontrivial
 #print axioms PECT.linear_stage_composition_kernel_nontrivial'
 #print axioms PECT.specimen_transfer_nonidentifiable

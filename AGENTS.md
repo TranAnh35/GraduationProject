@@ -37,14 +37,14 @@ Phạm vi đang được xây dựng lại — xem `proofs/README.md`. Nguyên t
 ## Gate
 
 - Lean: `cd proofs; lake build; lake env lean Proofs/Axioms.lean`
-- Fast (không dữ liệu, không torch): `python -m unittest discover -s tests -p "test_import_boundaries.py"`, `-p "test_metric_differential.py"`, `-p "test_split_protocol.py"`
+- Fast (không dữ liệu, không torch): `python -m unittest discover -s tests -p "test_import_boundaries.py"`, `-p "test_split_protocol.py"`
 - Audit: `python audit/lint_import_boundaries.py --root .`, `python audit/lint_doc_links.py --repo-root .`, `python -m ruff check --no-cache src tests audit`
 - Có torch + `data/` (env `ndt`): thêm `test_g1_core.py`, `test_train_cli_contract.py`, `test_full_pairing_dataset.py`
 
 ## Bất biến
 
 - `src/configs/config.py` và `tests/` là bất biến số. Thay hằng số phải sửa cả Lean (khi theorem tương ứng còn tồn tại), config và test trong cùng một thay đổi.
-- Tầng import: `configs, utils < data < models, evaluation < downstream < pipeline` (`audit/lint_import_boundaries.py`); danh sách `BASELINE` chỉ được thu hẹp.
+- Tầng import: `configs, utils < data < models < pipeline` (`audit/lint_import_boundaries.py`); danh sách `BASELINE` chỉ được thu hẹp.
 - Không thêm file `.md` trong `src/`.
 - Không commit artifact: `*.pt`, `*.zip`, `proofs/.lake/`, đầu ra trong `experiments/` và `results/` (driver trong `experiments/drivers/` là code, được commit — hiện thư mục này đang trống sau cắt tỉa).
 - CI đỏ: `gh run list -L 3`, rồi `gh run view <id> --log-failed`.

@@ -21,7 +21,7 @@ questions the project asks:
 | `Proofs/LossGuarantees.lean` | normalised-L1 affine invariance |
 | `Proofs/SpatialContrast.lean` | centre-minus-ring readout: affine background cancellation, centre-defect pass-through, temporal-only non-identifiability, masking identifiability criteria |
 | `Proofs/DataProcessing.lean` | resampling 500->128 always loses information (rank-nullity); decimation exact loss/losslessness conditions |
-| `Proofs/PipelineSpec.lean` | composed loader+tokeniser normalisation affine invariance and its quantitative stability bound; linear stage compositions stay lossy; specimen transfer non-identifiability |
+| `Proofs/PipelineSpec.lean` | peak normalisation (`global_peak`) exact scale-invariance and quantitative stability bound; linear stage compositions stay lossy; specimen transfer non-identifiability |
 | `Proofs/Identifiability.lean` | pair-attribution impossibility, factorial main-effect identification, linear-readout invariance characterisation, amplitude/shape factorisation |
 | `Proofs/WedgeBank.lean`     | the exact trained wedge mask bank (16 partitions of the 25 probes) |
 

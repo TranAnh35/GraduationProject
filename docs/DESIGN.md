@@ -54,10 +54,10 @@ Ba kết luận rút ra, dùng cho toàn bộ thiết kế:
 | D4 | Tokenizer một nhánh, **không trừ nền**, giữ biên độ tương đối | xem mục 4.1; tokenizer residual-only đã bị loại (JOURNAL 2026-12-16) |
 | D5 | Dense feature = `[h_center, h_center − mean(ring)]` | `cd_r3` thắng mọi biến thể trong readout sweep |
 | D6 | Train 16 file pool, test 65 file chia theo số trục lệch k | xem PROTOCOL.md mục 1 |
-| D7 | Một estimator duy nhất (`src/evaluation/estimator.py`) | ba đường eval cũ đã xoá |
-| D8 | Baseline `filtered_ptp` bắt buộc trong mọi bảng | chuẩn vật lý của PECT |
+| D7 | ~~Một estimator duy nhất~~ → **đã xoá 2026-12-17**: `src/evaluation/` bị xoá vì các đánh giá cũ bị thiên kiến; estimator mới phải viết lại khi có protocol mới | ba đường eval cũ đã xoá |
+| D8 | Baseline `filtered_ptp` bắt buộc trong mọi bảng — **code `baselines.py` đã xoá cùng evaluation/; định nghĩa giữ làm spec** | chuẩn vật lý của PECT |
 | D9 | Task là localization, không phải anomaly detection | 3 mask GT đều khác rỗng ⇒ không có scan bình thường |
-| D10 | Lean hậu kiểm, phạm vi hẹp — **đang xây dựng lại** | xem `proofs/README.md` |
+| D10 | Lean hậu kiểm, phạm vi hẹp — **đã xây dựng lại 2026-12-17** (17 module, 227 định lý) | xem `proofs/README.md` |
 | D11 | Xoá code chết theo gate, không giữ "để tham khảo" | git là cơ chế rollback |
 | D12 | Không dùng pair C/M ở pretrain | F8: dense không xác định; chỉ họ S (112 cặp) |
 | D13 | ~~`λ_s` sweep~~ → **đã đóng**: `L_suff`, CARE, SIGReg, Barlow-Twins và toàn bộ khái niệm arm bị xoá 2026-12-17 | A3/A4 không thắng control; objective hiện chỉ còn pred + VICReg |

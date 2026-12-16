@@ -99,8 +99,9 @@ class TestImportBoundaryLint(unittest.TestCase):
         result = audit(REPO)
         self.assertEqual(result["new"], {}, f"new import inversion(s): {result['new']}")
         self.assertEqual(result["stale"], {}, f"stale baseline entr(ies): {result['stale']}")
-        # Ngưỡng chống audit quét rỗng: cây sau cắt tỉa 2026-12-17 còn 24 module.
-        self.assertGreater(result["files"], 20)
+        # Ngưỡng chống audit quét rỗng: cây sau đợt xoá evaluation/scripts
+        # 2026-12-17 còn 20 module.
+        self.assertGreater(result["files"], 15)
         self.assertLessEqual(len(result["baseline"]), len(BASELINE))
 
 

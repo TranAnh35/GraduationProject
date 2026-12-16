@@ -17,10 +17,10 @@ The pipeline stages, in execution order, with the module that specifies each:
    absolute amplitude).
 2. **Per-probe z-score + anchors** (`src/models/tokenizer.py`): *retired* —
    the current tokenizer (`docs/DESIGN.md` §4.1) is the 129-channel
-   sign-aligned waveform token without z-score; the theorems below about
-   `pipelineNorm`/`zscore` describe that retired stage and are kept only as
-   the record of why it was dropped.  Specified in
-   `Proofs/BlockContracts.lean` (affine invariance, amplitude erasure).
+   sign-aligned waveform token without z-score.  The composed `pipelineNorm`
+   operator and its theorems were removed on 2026-12-17; the generic
+   z-score facts it relied on remain in `Proofs/BlockContracts.lean` because
+   the live `normalizedL1` loss still uses them.
 3. **Encoder / predictor / losses**: specified in
    `Proofs/PredictorClasses.lean` (minimisers), `Proofs/LossGuarantees.lean`
    (normalised-L1 invariance) and
@@ -28,13 +28,13 @@ The pipeline stages, in execution order, with the module that specifies each:
 4. **Readout**: specified in `Proofs/SpatialContrast.lean`
    (centre-minus-ring contrast properties).
 
-What is proved *here* is compositional: the end-to-end loader+tokeniser
-normalisation (global-peak division followed by z-score) is invariant to
-positive affine rescaling of the raw probe — the two stages compose so that
-the first removes scale ambiguity in the divisor and the second removes
-whatever affine freedom remains — and any linear stage composition
-(resample after low-pass, in either order) still has a nontrivial kernel,
-so no reordering of linear data-loading stages can be lossless.
+What is proved *here* now: the live per-file peak normalisation
+(`normalizeByPeak`, matching `waveform_io.normalize_global_peak`) is exactly
+scale-invariant and quantitatively stable under approximate rescaling, any
+linear stage composition (resample after low-pass, in either order) still has
+a nontrivial kernel so no reordering of linear data-loading stages can be
+lossless, and specimen transfer is not identifiable from finite specimen
+support.
 -/
 import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Proofs.DataProcessing
@@ -43,7 +43,7 @@ namespace PECT
 
 open Finset
 
-/-! ## 1. Loader + tokeniser normalisation, composed -/
+/-! ## 1. Per-file peak normalisation (the live `global_peak` stage) -/
 
 variable {ι : Type*} [Fintype ι] [Nonempty ι]
 
@@ -57,44 +57,15 @@ an exactly-zero peak both forms are degenerate. -/
 noncomputable def normalizeByPeak (x : ι → ℝ) : ι → ℝ :=
   fun i => x i / (Finset.univ.sup' Finset.univ_nonempty (fun j => |x j|))
 
-/-- The composed loader+tokeniser normalisation of one probe waveform:
-peak division followed by z-scoring. -/
-noncomputable def pipelineNorm (x : ι → ℝ) : ι → ℝ :=
-  zscore (normalizeByPeak x)
+/-! ## 1b. Stability under approximate rescaling (ε-robustness)
 
-/-- **End-to-end affine invariance.**  For `a > 0`, the composed
-normalisation is unchanged when the raw probe is affinely rescaled
-`x -> a*x + b`: the peak division absorbs the scale into a common factor
-and the z-score absorbs whatever affine freedom remains.  Scope: this is
-invariance to artificial affine rescaling of one probe waveform.  It says
-nothing about equality between different excitation waveforms or sensors,
-which are not affine rescalings of each other. -/
-theorem pipelineNorm_affine (x : ι → ℝ) {a : ℝ} (ha : 0 < a) (b : ℝ)
-    (hM : 0 < Finset.univ.sup' Finset.univ_nonempty (fun j => |x j|))
-    (hM' : 0 < Finset.univ.sup' Finset.univ_nonempty (fun j => |a * x j + b|)) :
-    pipelineNorm (fun i => a * x i + b) = pipelineNorm x := by
-  set M := Finset.univ.sup' Finset.univ_nonempty (fun j => |x j|) with hMdef
-  set M' := Finset.univ.sup' Finset.univ_nonempty (fun j => |a * x j + b|) with hM'def
-  have hcong : normalizeByPeak (fun i => a * x i + b)
-      = fun i => (a * M / M') * normalizeByPeak x i + (b / M') := by
-    funext i
-    unfold normalizeByPeak
-    rw [← hMdef, ← hM'def]
-    field_simp [hM.ne', hM'.ne']
-  unfold pipelineNorm
-  rw [hcong]
-  funext i
-  exact zscore_affine (normalizeByPeak x) (div_pos (mul_pos ha hM) hM') (b / M') i
-
-/-! ## 1b. Stability under approximate affine rescaling (ε-robustness)
-
-`pipelineNorm_affine` is exact: a probe replaced by an *exact* affine rescaling maps to the
-same normalised probe.  Real rescales (a different lift-off, a re-acquisition) are only
-approximately affine.  The two theorems below quantify the degradation.  The first is
-unconditional given a pointwise bound `δ` and peak lower bounds; the second is conditional on
-the z-score stage's own mean/std perturbations `δm`, `δs` staying below the std level `s` —
-those two perturbations are measurable on data (see `proofs/PREMISES.md`), and the theorem is
-the exact price they exact. -/
+The exact case: `normalizeByPeak` is invariant to positive rescaling
+`x -> a*x` (`normalizeByPeak_scale` in `Proofs/Identifiability.lean`); the
+composed z-score stage that used to follow it was retired with the old
+tokenizer (see the header).  Real rescales (a different lift-off, a
+re-acquisition) are only approximately rescaling, so the remaining theorem
+quantifies the degradation: it is unconditional given a pointwise bound `δ`
+and peak lower bounds. -/
 
 /-- Peaks of pointwise-close waveforms are close: the sup norm is 1-Lipschitz under `max`. -/
 theorem sup'_abs_close {x y : ι → ℝ} {δ : ℝ} (h : ∀ i, |y i - x i| ≤ δ) :
@@ -162,59 +133,6 @@ theorem normalizeByPeak_close {x y : ι → ℝ} {δ m M : ℝ}
       mul_le_mul hmy (le_trans (by linarith : m - δ ≤ m) hmx) (by linarith) (le_trans hm.le hmy)
     exact div_le_div₀ (mul_nonneg (le_trans (abs_nonneg _) hxle) hδ0) hnum
       (by positivity) hden
-  exact le_trans (abs_add_le _ _) (add_le_add ht1 ht2)
-
-/-- **Composed stability (conditional).**  Given the peak-normalised probes are pointwise
-within `δ` (previous theorem supplies such a δ from raw data), the z-score means within `δm`,
-the z-score stds within `δs`, a std floor `s` above `δs`, and centred peak-normalised values
-bounded by `L`, the full pipeline outputs differ by at most
-`(δ + δm)/(s − δs) + L·δs/(s·(s − δs))`.  The bound blows up exactly as the std floor `s`
-approaches the perturbation `δs` — near-constant probes are where approximate affine invariance
-actually fails, and the exact theorem is silent there. -/
-theorem pipelineNorm_close {x y : ι → ℝ} {δ δm δs s L : ℝ}
-    (hδ : 0 ≤ δ) (hδm0 : 0 ≤ δm) (hδs0 : 0 ≤ δs) (hs : 0 < s) (hδs : δs < s)
-    (hclose : ∀ i, |normalizeByPeak y i - normalizeByPeak x i| ≤ δ)
-    (hmean : |popMean (normalizeByPeak y) - popMean (normalizeByPeak x)| ≤ δm)
-    (hstd : |popStd (normalizeByPeak y) - popStd (normalizeByPeak x)| ≤ δs)
-    (hsle : s ≤ popStd (normalizeByPeak x))
-    (hL : ∀ i, |normalizeByPeak x i - popMean (normalizeByPeak x)| ≤ L) (i : ι) :
-    |pipelineNorm y i - pipelineNorm x i|
-      ≤ (δ + δm) / (s - δs) + L * δs / (s * (s - δs)) := by
-  set nx := normalizeByPeak x with hnx
-  set ny := normalizeByPeak y with hny
-  set A := popMean nx with hA
-  set B := popMean ny with hB
-  set sa := popStd nx with hsa
-  set sb := popStd ny with hsb
-  have hsb_ge : s - δs ≤ sb := by
-    have := abs_le.mp hstd
-    linarith [hsle]
-  have hsb0 : 0 < sb := lt_of_lt_of_le (by linarith) hsb_ge
-  have hsa0 : 0 < sa := lt_of_lt_of_le hs hsle
-  have hL0 : 0 ≤ L := le_trans (abs_nonneg _) (hL i)
-  have hident : pipelineNorm y i - pipelineNorm x i
-      = ((ny i - B) - (nx i - A)) / sb + (nx i - A) * (sa - sb) / (sa * sb) := by
-    unfold pipelineNorm zscore
-    rw [← hnx, ← hny, ← hA, ← hB, ← hsa, ← hsb]
-    field_simp
-    ring
-  rw [hident]
-  have ht1 : |((ny i - B) - (nx i - A)) / sb| ≤ (δ + δm) / (s - δs) := by
-    rw [abs_div, abs_of_pos hsb0]
-    have hnum : |(ny i - B) - (nx i - A)| ≤ δ + δm := by
-      have heq : (ny i - B) - (nx i - A) = (ny i - nx i) - (B - A) := by ring
-      rw [heq]
-      calc |(ny i - nx i) - (B - A)| ≤ |ny i - nx i| + |B - A| := abs_sub _ _
-        _ ≤ δ + δm := add_le_add (hclose i) hmean
-    exact div_le_div₀ (add_nonneg hδ hδm0) hnum (by linarith) hsb_ge
-  have ht2 : |(nx i - A) * (sa - sb) / (sa * sb)| ≤ L * δs / (s * (s - δs)) := by
-    rw [abs_div, abs_mul, abs_mul, abs_of_pos hsa0, abs_of_pos hsb0]
-    have hstd' : |sa - sb| ≤ δs := by simpa [abs_sub_comm] using hstd
-    have hnum : |nx i - A| * |sa - sb| ≤ L * δs :=
-      mul_le_mul (hL i) hstd' (abs_nonneg _) hL0
-    have hden : s * (s - δs) ≤ sa * sb :=
-      mul_le_mul hsle hsb_ge (by linarith) (le_trans hs.le hsle)
-    exact div_le_div₀ (mul_nonneg hL0 hδs0) hnum (mul_pos hs (by linarith)) hden
   exact le_trans (abs_add_le _ _) (add_le_add ht1 ht2)
 
 /-! ## 2. Linear stage compositions stay lossy -/

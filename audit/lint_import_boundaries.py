@@ -7,8 +7,8 @@ R1 entry-only
     import it; the entry scripts (`run_pipeline.py`, `train.py`, ...) call it.
 
 R2 layering
-    configs, utils (0) < data (1) < models, evaluation (2) < downstream (3)
-    < pipeline (4).  A module may import its own package or any lower level; an
+    configs, utils (0) < data (1) < models (2) < pipeline (4).
+    A module may import its own package or any lower level; an
     import of a *higher* level is the inversion that broke `deployment -> pipeline`
     before the 2026 consolidation.
 
@@ -34,8 +34,6 @@ LEVELS = {
     "utils": 0,
     "data": 1,
     "models": 2,
-    "evaluation": 2,
-    "downstream": 3,
     "pipeline": 4,
 }
 

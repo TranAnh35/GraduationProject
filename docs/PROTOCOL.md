@@ -63,11 +63,13 @@ và có kết quả trong `experiments/rebuild/`; toàn bộ driver đã bị xo
 đó không tái lập được từ code hiện tại (bản driver ở commit `388ee83`). G2/G3
 chưa chạy.
 
-### G0 — Evaluator và baseline — **ĐÃ CHẠY**
+### G0 — Evaluator và baseline — **ĐÃ CHẠY (code đã xoá)**
 
 Đã có: `src/evaluation/estimator.py` (dense duy nhất), `src/evaluation/baselines.py`
 (B1/B2/B3), `src/data/background.py`, `split_by_k`/`leave_one_cell_out`.
 Kết quả: `experiments/rebuild/G0.md` + `g0_baselines.json`.
+**2026-12-17:** toàn bộ estimator/baselines/background đã xoá cùng quyết định
+loại bỏ các đánh giá bị thiên kiến — spec protocol 3 lớp giữ ở DESIGN.md mục 6.
 
 ### G1 — Tokenizer, encoder, objective — **ĐÃ CHẠY (một phần)**
 
@@ -87,11 +89,20 @@ Hướng đi tiếp theo **chưa chốt** — xem "Câu hỏi mở".
 `src/models/legacy_inference/`, `src/downstream/`, `src/utils/`,
 `src/pipeline/{protocols,model_types}.py`, `src/configs/{pipeline,
 pretraining_scope}.json`, `audit/lint_doc_budget.py`, `tests/test_{context_audit,
-proof_contracts}.py`. `src/` còn 24 module ≈ 2.8k dòng.
+proof_contracts}.py`. `src/` còn 24 module ≈ 2.8k dòng (sau đó còn 20 module
+≈ 2.4k dòng — xem đoạn dưới).
 
 Lean đã xây dựng lại phạm vi (2026-12-17): 17 module giữ lại, 4 module +
-phần SIGReg xoá, `lake build` xanh, 229 định lý không `sorryAx` — chi tiết
-`proofs/README.md`. `AGENTS.md` + CI (`gates.yml`) đã cập nhật.
+phần SIGReg + `pipelineNorm` (composition retired) xoá, `lake build` xanh,
+227 định lý không `sorryAx` — chi tiết `proofs/README.md`.
+
+Cùng ngày, đợt xoá thứ hai theo yêu cầu người dùng: `src/evaluation/`
+(estimator + baselines — đánh giá cũ bị thiên kiến), `src/data/background.py`,
+`tests/test_metric_differential.py`, 8 script probe một lần trong `scripts/`
+(check_corrosion_*, find_real_corrosion_peaks, verify_corrosion_physics,
+smoke_load_model, list_data_files, cache_multi_waveform_data); toàn bộ
+`experiments/` artifact (restart/rebuild/cross_condition) xoá khỏi đĩa.
+`src/` còn 20 module ≈ 2.4k dòng; `scripts/` chỉ giữ GT tools + đo vật lý.
 
 ### G3 — Kết luận — chưa chạy
 

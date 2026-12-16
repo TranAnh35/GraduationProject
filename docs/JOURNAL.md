@@ -253,3 +253,13 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   cập nhật `PREMISES.md` (P6/P7/P9 — P9 nay khớp `split_by_k` nguyên trạng),
   `proofs/README.md` (phạm vi + nợ tài liệu), ngưỡng CI 205→220. Khôi phục mọi
   phần đã xoá từ `388ee83`.
+  **Cùng ngày — đợt xoá thứ hai (quyết định người dùng):** người dùng đánh giá
+  các thử nghiệm trước bị thiên kiến (residual, eval JEPA, downstream task)
+  nên không còn giá trị tham khảo → xoá `experiments/{restart,rebuild,
+  cross_condition}` khỏi đĩa, `src/evaluation/` (estimator + baselines),
+  `src/data/background.py`, `tests/test_metric_differential.py`, và 8 script
+  probe một lần trong `scripts/` (giữ GT tools + đo vật lý). Lean cắt tiếp
+  `pipelineNorm` + 2 theorem của composition retired trong `PipelineSpec`
+  (227 định lý, build xanh). `src/` còn 20 module ≈ 2.4k dòng; khi quay lại
+  thực nghiệm phải viết lại estimator + driver chấm từ đầu (spec ở
+  DESIGN.md mục 6).

@@ -10,14 +10,10 @@ def main():
         features = s['features']
         for feat in features:
             fid = feat.get('id')
-            kind = feat.get('kind')
             x = feat.get('x')
             y = feat.get('y')
             cx = feat.get('corrosionX')
             cy = feat.get('corrosionY')
-            d = feat.get('diameter')
-            dp = feat.get('depth')
-            rd = feat.get('rivetDiameter')
             off = feat.get('offset')
             if key == 'rivet':
                 if cx != x or cy != y:
