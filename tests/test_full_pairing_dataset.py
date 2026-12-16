@@ -1,10 +1,15 @@
 """
-Unit tests for Full 81-File Cross-Condition Dataset with grid_stride = 4.
-Validates:
-1. Directed pairs count across all 3 specimens (Corrosion, Rivet_v1, Rivet_v2): 702 * 3 = 2106 pairs.
-2. Coordinate grid calculation with grid_stride = 4: 68 * 68 = 4624 coords.
+Unit tests for PairedPECTDataset geometry with grid_stride = 4 (mock universe).
+
+Sau cắt tỉa 2026-12-17 dataset chỉ nhận `file_paths` tường minh (source pool
+16 file, cặp họ S) và `__getitem__` trả {x_a, x_b, coord, scan_id, scan_id_b}
+— không còn `ref_a`/`ref_b`. Test này mock toàn bộ 81 file × 3 specimen để
+kiểm số học cặp/partition/`__getitem__` trên một universe lớn giả lập:
+
+1. Directed pairs count: 702 cặp/specimen * 3 = 2106 cặp.
+2. Coordinate grid với grid_stride = 4: 68 * 68 = 4624 toạ độ.
 3. Total exhaustive sample space: 2106 * 4624 = 9,738,144 patch pairs.
-4. Partitioning sub-epoch slicing and sample retrieval (__getitem__).
+4. Partitioning sub-epoch slicing và sample retrieval (__getitem__).
 """
 
 import os
@@ -37,7 +42,6 @@ class TestFullPairingDataset(unittest.TestCase):
         ds = object.__new__(PairedPECTDataset)
         ds.num_partitions = 10
         ds.seed = 42
-        ds.split_mode = "cross_condition"
         ds.grid_size = 5
         ds.temporal_samples = 128
         ds.grid_stride = 4
@@ -105,8 +109,7 @@ class TestFullPairingDataset(unittest.TestCase):
         sample = ds[0]
         self.assertIn("x_a", sample)
         self.assertIn("x_b", sample)
-        self.assertIn("ref_a", sample)
-        self.assertIn("ref_b", sample)
+        self.assertIn("coord", sample)
         self.assertEqual(sample["x_a"].shape, (5, 5, 128))
         self.assertEqual(sample["x_b"].shape, (5, 5, 128))
         # scan_id identifies the FILE (0..80), never the directed pair (0..2105)

@@ -1,4 +1,4 @@
-"""Tokenizer một nhánh cho đường rebuild (PLAN.md mục 4.1, D4) — KHÔNG trừ nền.
+"""Tokenizer một nhánh cho đường rebuild (PLAN.md mục 4.1) — KHÔNG trừ nền.
 
 Token tại mỗi probe là waveform gốc đã chuẩn hoá thang:
 
@@ -9,32 +9,18 @@ tok_p   = [ s * x_p / ptp(b) ,  log(ptp(x_p) / ptp(b)) ]   # 129 kênh
 
 `s` là dấu chung của patch: dấu của đỉnh trội trong waveform nền `b`
 (TMR ngược cực tính so với Hall — cosine nền −0.911…−1.00 ở audit waveform).
-
-Quyết định bỏ residual (2026-12-16): trừ nền median rồi đưa phần dư vào model
-biến toàn bộ dữ liệu về một hệ quy chiếu nhiễu duy nhất và vứt bỏ hình thái
-nền — tức chữ ký regime của sensor/waveform/liftoff. Model khi đó học manifold
-của phần dư chứ không học dữ liệu PECT. Tokenizer này giữ nguyên hình thái nền
-trong 128 kênh sóng; phép chuẩn hoá duy nhất là chia thang chung `ptp(b)` của
-cả patch (giữ thông tin biên độ tương đối của defect so với nền, không xoá như
-z-score từng probe — `zscore_amplitude_lost`).
-
-Đầu ra là token đã chiếu xuống `embed_dim` cộng embedding vị trí liên tục.
-`amplitude_log_ratio()` trả đúng kênh biên độ (dùng làm mục tiêu của `L_suff`
-và nhãn của CARE-PECT) để head phụ không phải tự suy lại từ waveform thô.
+Quyết định bỏ residual và giữ tokenizer này được giữ nguyên sau cắt tỉa
+2026-12-17; token giữ hình thái nền trong 128 kênh sóng, phép chuẩn hoá duy
+nhất là chia thang chung `ptp(b)` của cả patch.
 """
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Tuple
 
 import torch
 import torch.nn as nn
 
-try:
-    from ..configs.config import CrossConditionConfig
-    from ..data.topologies import get_spatial_topology_offsets
-except ImportError:  # Allow legacy top-level ``models.tokenizer`` imports.
-    from configs.config import CrossConditionConfig
-    from data.topologies import get_spatial_topology_offsets
+from ..data.topologies import get_spatial_topology_offsets
 
 EPS = 1e-6
 
@@ -49,40 +35,33 @@ def ptp(x: torch.Tensor) -> torch.Tensor:
     return x.amax(dim=-1, keepdim=True) - x.amin(dim=-1, keepdim=True)
 
 
-def amplitude_log_ratio(x_flat: torch.Tensor) -> torch.Tensor:
-    """`log(ptp(x_p) / ptp(b))` -> [B, 25, 1]. Bất biến với phép nhân vô hướng dương chung."""
-    xf = x_flat.float()
-    b = patch_background(xf)
-    return torch.log(ptp(xf) / ptp(b).clamp_min(EPS) + EPS)
-
-
 class LocalContrastTokenizer(nn.Module):
-    """Một nhánh: waveform gốc chuẩn hoá thang theo nền trong patch + kênh biên độ.
+    """Waveform gốc chuẩn hoá thang theo nền trong patch + kênh log-biên độ.
 
-    Input `[B, 5, 5, C]` (thứ tự 25 probe là thứ tự của
-    `get_spatial_topology_offsets`, probe 0 là tâm) -> tokens `[B, 25, D]`,
-    pos `[B, 25, D]`. Không trừ nền, không nhận metadata: mọi thứ tokenizer
-    dùng (nền median trong patch để đo dấu và thang) đều nằm trong patch.
+    Input `[B, 5, 5, C]` (probe 0 là tâm) -> tokens `[B, 25, D]`, pos `[B, 25, D]`.
+    Không trừ nền, không nhận metadata.
     """
 
-    def __init__(self, config: Optional[CrossConditionConfig] = None):
+    def __init__(self, config=None):
         super().__init__()
+        from ..configs.config import CrossConditionConfig
+
         if config is None:
             config = CrossConditionConfig()
         self.config = config
         self.num_tokens = 25
         self.temporal_samples = int(config.temporal_samples)
         self.embed_dim = int(config.embed_dim)
-        self.input_dim = self.temporal_samples + 1  # 128 phần dư + 1 biên độ = 129
+        self.input_dim = self.temporal_samples + 1  # 128 sóng + 1 biên độ = 129
 
         self.input_proj = nn.Linear(self.input_dim, self.embed_dim)
         self.norm = nn.LayerNorm(self.embed_dim)
         self.drop = nn.Dropout(config.dropout)
 
         offsets = get_spatial_topology_offsets(
-            topology=getattr(config, "spatial_topology", "concentric_star"),
-            star_radii=tuple(getattr(config, "star_radii", (2, 4, 7))),
-            grid_size=getattr(config, "grid_size", 5),
+            topology=config.spatial_topology,
+            star_radii=tuple(config.star_radii),
+            grid_size=config.grid_size,
         )
         if len(offsets) != self.num_tokens:
             raise ValueError(f"topology phải cho 25 probe, nhận {len(offsets)}")
@@ -103,7 +82,7 @@ class LocalContrastTokenizer(nn.Module):
         nn.init.zeros_(self.pos_mlp[2].bias)
 
     def token_features(self, x: torch.Tensor) -> torch.Tensor:
-        """129 kênh thô cho `[B, 5, 5, C]` (hoặc `[B, 25, C]`): waveform gốc đã căn dấu theo nền và chuẩn hoá thang + log-biên độ."""
+        """129 kênh thô cho `[B, 5, 5, C]`: sóng đã căn dấu + chuẩn hoá thang + log-biên độ."""
         if x.ndim == 4:
             B, H, W, C = x.shape
             if H * W != self.num_tokens:
@@ -119,33 +98,19 @@ class LocalContrastTokenizer(nn.Module):
             )
 
         xf = x_flat.float()
-        b = patch_background(xf)  # [B, 1, C] nền trong patch: chỉ dùng đo dấu và thang
-        # Dấu chung của patch từ đỉnh trội của waveform nền (không dùng nhãn,
-        # không cần thông tin ngoài patch): xử lý TMR ngược cực tính.
+        b = patch_background(xf)
         peak_idx = torch.argmax(torch.abs(b), dim=-1, keepdim=True)
         peak_val = torch.gather(b, -1, peak_idx)
         sign = torch.where(peak_val >= 0, torch.ones_like(peak_val), -torch.ones_like(peak_val))
         scale = ptp(b).clamp_min(EPS)
-        wave = (xf * sign) / scale  # waveform gốc đã chuẩn hoá thang, GIỮ nguyên nền/hình thái
+        wave = (xf * sign) / scale
         log_amp = torch.log(ptp(xf) / scale + EPS)  # [B, 25, 1]
         feats = torch.cat([wave, log_amp], dim=-1)
         return feats.to(x_flat.dtype)
 
-    def amplitude_log_ratio(self, x: torch.Tensor) -> torch.Tensor:
-        """Kênh biên độ cho `[B, 5, 5, C]`/`[B, 25, C]` -> [B, 25, 1]."""
-        if x.ndim == 4:
-            x_flat = x.reshape(x.shape[0], 25, x.shape[-1])
-        else:
-            x_flat = x
-        return amplitude_log_ratio(x_flat)
-
-    def forward(self, x: torch.Tensor, **_ignored) -> Tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         feats = self.token_features(x)
         tokens = self.drop(self.norm(self.input_proj(feats)))
         coords = self.norm_coords.to(dtype=tokens.dtype, device=tokens.device)
         pos = self.pos_mlp(coords).expand(tokens.shape[0], -1, -1)
         return tokens, pos
-
-
-# Tên cũ để caller chưa di trú vẫn import được.
-DualDomainTokenizer = LocalContrastTokenizer

@@ -1,6 +1,4 @@
-"""Pipeline package.
+"""Pipeline package: chỉ còn trainer duy nhất của đường rebuild (`trainer.py`).
 
-Chỉ còn harness định nghĩa vai trò file + fingerprint (`protocols.py`), kiểu lỗi
-cho loader cũ (`model_types.py`) và trainer duy nhất của đường rebuild
-(`trainer.py`, G1). Toàn bộ canonical pipeline cũ đã bị xoá ở G0/G1.
-"""
+Các harness cũ (protocols/model_types cho `reuse_frozen_jepa_v4`) đã bị
+xoá ngày 2026-12-17 cùng các driver sinh ra chúng."""

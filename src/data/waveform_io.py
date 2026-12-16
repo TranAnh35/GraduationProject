@@ -1,18 +1,10 @@
+"""TDMS waveform ingestion cho đường rebuild: đọc, lọc thông thấp, nội suy
+thời gian, và chuẩn hoá thang toàn file (global peak).
+
+Chỉ giữ đúng nhánh chuẩn hoá mà đường sống dùng (`global_peak`); các mode
+zscore/min_max/per_sample_peak trước đây chỉ được test hợp đồng cũ pin và
+đã bị xoá ngày 2026-12-17 cùng test đó.
 """
-TDMS waveform ingestion and the two normalisation families this project uses.
-
-Provenance: these five helpers used to be imported from the sibling direction
-packages (`src/PECT_JEPA/temporal_1d/data/preprocessing.py` and
-`src/PECT_JEPA/spatiotemporal_5x5/data/preprocessing.py`).  Those direction
-packages are gone; the functions are reproduced verbatim here so that the
-canonical pipeline is self-contained.  Behaviour is unchanged - if a number
-moves, it is not because of this file.
-
-Kept deliberately separate from `preprocessing.py` so the loader can be reused
-without pulling in the canonical-coordinate transformer.
-"""
-
-from typing import Optional
 
 import numpy as np
 from nptdms import TdmsFile
@@ -21,23 +13,9 @@ from nptdms import TdmsFile
 def read_tdms_1d_waveforms(
     file_path: str,
     target_time_samples: int = 500,
-    normalization: str = "min_max",
     raster_correction: bool = True,
-    eps: float = 1e-8,
 ) -> np.ndarray:
-    """
-    Reads a TDMS file and extracts all 1D transient waveforms as a 2D array [N_waveforms, target_time_samples].
-
-    Args:
-        file_path: Path to .tdms file
-        target_time_samples: Resample length (default: 500)
-        normalization: 'min_max' or 'none'
-        raster_correction: Whether to rearrange bidirectional raster lines
-        eps: Small epsilon for numerical stability
-
-    Returns:
-        waveforms: np.ndarray of shape [N_waveforms, target_time_samples] (float32)
-    """
+    """Đọc toàn bộ waveform 1D từ TDMS thành mảng [N_waveforms, target_time_samples]."""
     try:
         tdms_file = TdmsFile.read(file_path)
     except Exception:
@@ -75,11 +53,6 @@ def read_tdms_1d_waveforms(
         grid[1::2, :, :] = grid[1::2, ::-1, :]
         data_2d[: n_rows * sX] = grid.reshape(n_rows * sX, target_time_samples)
 
-    if normalization == "min_max":
-        f_min = float(np.min(data_2d))
-        f_max = float(np.max(data_2d))
-        data_2d = (data_2d - f_min) / (f_max - f_min + eps)
-
     return data_2d.astype(np.float32)
 
 
@@ -89,20 +62,7 @@ def apply_lowpass_filter(
     fs: float = 25600.0,
     order: int = 4,
 ) -> np.ndarray:
-    """
-    Apply zero-phase forward-backward Butterworth lowpass filter (scipy.signal.filtfilt).
-    Suppresses high-frequency instrumentation noise (EMI, ADC quantization) without
-    introducing any phase delay or temporal waveform distortion.
-
-    Args:
-        waveforms: [..., T] numpy array
-        cutoff_hz: Cutoff frequency in Hz (default: 2500.0)
-        fs: Effective sampling rate in Hz (default: 25600.0 for 128 pts / 5ms)
-        order: Filter order (default: 4)
-
-    Returns:
-        [..., T] float32 numpy array
-    """
+    """Lọc thông thấp Butterworth zero-phase (filtfilt) theo trục thời gian cuối."""
     from scipy import signal
 
     nyq = 0.5 * fs
@@ -113,16 +73,7 @@ def apply_lowpass_filter(
 
 
 def linear_time_resample(x: np.ndarray, n_out: int = 128) -> np.ndarray:
-    """
-    Resample the temporal dimension (last axis) from T_raw to n_out points
-    uniformly using linear interpolation.
-
-    Args:
-        x: [..., T_raw] array
-        n_out: target number of time steps (default: 128)
-    Returns:
-        [..., n_out] float32 numpy array
-    """
+    """Nội suy tuyến tính trục thời gian (cuối) về `n_out` mẫu."""
     T = x.shape[-1]
     if T == n_out:
         return x.astype(np.float32, copy=False)
@@ -135,97 +86,19 @@ def linear_time_resample(x: np.ndarray, n_out: int = 128) -> np.ndarray:
     return out.astype(np.float32)
 
 
-def normalize_waveforms(
-    x: np.ndarray,
-    normalization: str = "peak_early",
-    early_window_frac: float = 0.10,
-    eps: float = 1e-8,
-) -> np.ndarray:
-    """
-    Per-file waveform normalization on the raw uniform-time axis.
+def normalize_global_peak(x: np.ndarray, eps: float = 1e-8) -> np.ndarray:
+    """Chia cho một hằng số duy nhất: max|x| trên toàn bộ C-scan.
 
-    - 'peak_early': divide by the max |x| over the early-time window.
-      Shape-preserving: the absolute decay shape (which carries depth /
-      thickness information) is kept, only the nuisance gain is removed.
-    - 'zscore': (x - mean) / std over the whole record.
-    - 'min_max': legacy [0, 1] scaling (kept for ablation; destroys amplitude).
+    Giữ nguyên 100% tương phản biên độ không gian trong file; đây là nhánh
+    chuẩn hoá duy nhất đường rebuild dùng.
     """
-    if normalization == "peak_early":
-        T = x.shape[-1]
-        w = max(1, int(early_window_frac * T))
-        peak = np.max(np.abs(x[..., :w]), axis=-1, keepdims=True)
-        global_peak = np.max(np.abs(x), axis=-1, keepdims=True)
-        # Fallback to global peak if early window has negligible amplitude (e.g. Gaussian or Chirp)
-        effective_peak = np.where(peak > 0.05 * global_peak, peak, global_peak)
-        return (x / (effective_peak + eps)).astype(np.float32)
-    elif normalization == "zscore":
-        mu = x.mean(axis=-1, keepdims=True)
-        sd = x.std(axis=-1, keepdims=True)
-        return ((x - mu) / (sd + eps)).astype(np.float32)
-    elif normalization == "min_max":
-        mn = x.min(axis=-1, keepdims=True)
-        mx = x.max(axis=-1, keepdims=True)
-        return ((x - mn) / (mx - mn + eps)).astype(np.float32)
-    else:
-        raise ValueError(f"Unknown normalization: {normalization}")
-
-
-def normalize_waveforms_linear(
-    x: np.ndarray,
-    normalization: str = "file_peak",
-    scale_factor: Optional[float] = None,
-    eps: float = 1e-8,
-) -> np.ndarray:
-    """
-    Normalize waveforms along the temporal and spatial dimensions.
-    - 'file_peak': divide by single scalar max |x| across the ENTIRE C-scan record
-      (preserves 100% spatial amplitude contrast Delta V, universal for Absolute and Diffensors).
-    - 'dataset_peak': divide by a constant scalar scale_factor across the entire dataset split.
-    - 'per_sample_peak': legacy per-sample peak normalization (np.max(abs(x), axis=-1)).
-    - 'global_peak': alias for 'file_peak' (true file-level peak).
-    - 'zscore': (x - mean) / std.
-    - 'min_max': scale to [0, 1].
-    - 'none': pass-through.
-    """
-    if normalization in ("energy_rms", "file_rms"):
-        # Waveform-Invariant Root-Mean-Square Energy Normalization (EXP-29):
-        # Normalizes the entire C-scan record by its scalar root-mean-square amplitude:
-        # Ensures unit signal energy E_rms = 1.0 identically across Square, Gauss, and Chirp
-        # while preserving 100% of spatial relative defect perturbation contrast Delta V.
-        rms = float(np.sqrt(np.mean(x ** 2) + eps))
-        return (x / (rms + eps)).astype(np.float32)
-    elif normalization in ("file_peak", "global_peak"):
-        # True scalar peak over the entire C-scan record / array
-        peak = float(np.max(np.abs(x)))
-        return (x / (peak + eps)).astype(np.float32)
-    elif normalization == "dataset_peak":
-        if scale_factor is None or scale_factor <= 0:
-            peak = float(np.max(np.abs(x)))
-        else:
-            peak = float(scale_factor)
-        return (x / (peak + eps)).astype(np.float32)
-    elif normalization == "per_sample_peak":
-        # Legacy mode for strict backward compatibility
-        peak = np.max(np.abs(x), axis=-1, keepdims=True)
-        return (x / (peak + eps)).astype(np.float32)
-    elif normalization == "zscore":
-        mu = x.mean(axis=-1, keepdims=True)
-        sd = x.std(axis=-1, keepdims=True)
-        return ((x - mu) / (sd + eps)).astype(np.float32)
-    elif normalization == "min_max":
-        mn = x.min(axis=-1, keepdims=True)
-        mx = x.max(axis=-1, keepdims=True)
-        return ((x - mn) / (mx - mn + eps)).astype(np.float32)
-    elif normalization == "none":
-        return x.astype(np.float32)
-    else:
-        return normalize_waveforms(x, normalization=normalization, eps=eps)
+    peak = float(np.max(np.abs(x)))
+    return (x / (peak + eps)).astype(np.float32)
 
 
 __all__ = [
     "read_tdms_1d_waveforms",
     "apply_lowpass_filter",
     "linear_time_resample",
-    "normalize_waveforms",
-    "normalize_waveforms_linear",
+    "normalize_global_peak",
 ]

@@ -1,7 +1,7 @@
 """Trainer duy nhất của đường rebuild (thay `pretraining/trainer.py` cũ ở G1).
 
 Phạm vi cố ý hẹp: một vòng lặp epoch trên `PairedPECTDataset`, EMA target theo
-arm, checkpoint cuối + manifest JSON. Không downstream benchmark, không vẽ đồ
+cờ config, checkpoint cuối + manifest JSON. Không downstream benchmark, không vẽ đồ
 thị, không telemetry bằng GT — chấm điểm là việc của driver/estimator, tách
 khỏi huấn luyện để không có đường nào đọc nhãn test trong lúc train.
 """
@@ -14,15 +14,13 @@ import time
 from dataclasses import asdict
 from typing import Any, Dict, Optional
 
-import numpy as np
 import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from ..models.cross_condition_jepa import CrossConditionJEPA
 
-LOSS_KEYS = ("total_loss", "pred_loss", "var_loss", "cov_loss",
-             "vicreg_loss", "sigreg_loss", "suff_loss", "care_loss", "bt_loss")
+LOSS_KEYS = ("total_loss", "pred_loss", "var_loss", "cov_loss", "vicreg_loss")
 
 
 def _scalar(value) -> float:
@@ -95,12 +93,9 @@ class RebuildTrainer:
                 x_b = batch["x_b"].to(self.device, non_blocking=True)
                 scan_id = batch.get("scan_id")
                 scan_id = scan_id.to(self.device) if isinstance(scan_id, torch.Tensor) else None
-                scan_id_b = batch.get("scan_id_b")
-                scan_id_b = scan_id_b.to(self.device) if isinstance(scan_id_b, torch.Tensor) else None
                 optimizer.zero_grad(set_to_none=True)
                 with torch.amp.autocast("cuda", enabled=scaler.is_enabled()):
-                    out = self.model(x_a, x_b, scan_id=scan_id, scan_id_b=scan_id_b,
-                                     control=getattr(cfg, "control", "real"))
+                    out = self.model(x_a, x_b, scan_id=scan_id)
                     loss = out["total_loss"]
                 if not torch.isfinite(loss):
                     raise FloatingPointError(f"loss không hữu hạn ở epoch {epoch} step {step}: {loss}")
@@ -150,8 +145,6 @@ class RebuildTrainer:
             }, checkpoint_path)
 
         manifest = {
-            "arm": cfg.arm,
-            "control": cfg.control,
             "seed": cfg.seed,
             "epochs": epochs,
             "final": {k: history[k][-1] if history[k] else None for k in LOSS_KEYS},

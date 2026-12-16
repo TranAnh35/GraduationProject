@@ -17,7 +17,7 @@ baseline tái lập được, không phải một biến thể mới.
 """
 from __future__ import annotations
 
-from typing import Dict, Iterable, Mapping, Optional, Sequence
+from typing import Dict, Iterable, Mapping, Sequence
 
 import numpy as np
 from scipy import ndimage as ndi

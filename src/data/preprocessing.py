@@ -15,7 +15,7 @@ from .waveform_io import (
     read_tdms_1d_waveforms,
     apply_lowpass_filter,
     linear_time_resample,
-    normalize_waveforms_linear,
+    normalize_global_peak,
 )
 
 
@@ -313,7 +313,6 @@ def load_canonical_cscan_from_tdms(
     time_samples: int = 500,
     temporal_samples: int = 128,
     lowpass_cutoff: float = 2500.0,
-    normalization: str = "global_peak",
     raster_correction: bool = True,
     apply_transforms: bool = True,
     transformer: Optional[CanonicalCoordinateTransformer] = None,
@@ -329,12 +328,11 @@ def load_canonical_cscan_from_tdms(
     raw = read_tdms_1d_waveforms(
         file_path=file_path,
         target_time_samples=time_samples,
-        normalization="none",
         raster_correction=raster_correction,
     )
     resampled = linear_time_resample(raw, n_out=temporal_samples)
     lowpassed = apply_lowpass_filter(resampled, cutoff_hz=lowpass_cutoff, fs=25600.0, order=4)
-    normed = normalize_waveforms_linear(lowpassed, normalization=normalization)
+    normed = normalize_global_peak(lowpassed)
 
     # Reshape to nominal [300, 300, C]
     grid_300 = normed[:300 * 300].reshape(300, 300, temporal_samples)

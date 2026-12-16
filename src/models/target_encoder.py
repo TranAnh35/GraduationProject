@@ -1,8 +1,9 @@
 """Target encoder (EMA teacher) cho đường rebuild.
 
 Cùng kiến trúc với context encoder, không nhận gradient; trọng số được EMA từ
-context encoder sau mỗi step khi arm bật EMA (A1/A3/A4). Khi EMA tắt (A0/A2),
-model dùng chính context encoder đã detach làm target (stop-grad thuần).
+context encoder sau mỗi step khi `config.use_ema_target` bật. Khi EMA tắt,
+model dùng chính context encoder đã detach làm target (stop-grad thuần) —
+cờ `--no-ema` của `src/train.py` phục vụ chẩn đoán sụp đổ biểu diễn.
 """
 from __future__ import annotations
 
@@ -13,10 +14,7 @@ import torch.nn as nn
 
 from .context_encoder import ContextEncoder
 
-try:
-    from ..configs.config import CrossConditionConfig
-except ImportError:  # Allow legacy top-level ``models.target_encoder`` imports.
-    from configs.config import CrossConditionConfig
+from ..configs.config import CrossConditionConfig
 
 
 class TargetEncoder(nn.Module):
@@ -32,5 +30,5 @@ class TargetEncoder(nn.Module):
         for p_tgt, p_ctx in zip(self.encoder.parameters(), context_encoder.parameters()):
             p_tgt.data.mul_(momentum).add_(p_ctx.data, alpha=1.0 - momentum)
 
-    def forward(self, tokens: torch.Tensor, pos: torch.Tensor, **_ignored) -> torch.Tensor:
+    def forward(self, tokens: torch.Tensor, pos: torch.Tensor) -> torch.Tensor:
         return self.encoder(tokens, pos)

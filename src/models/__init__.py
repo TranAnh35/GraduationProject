@@ -1,17 +1,17 @@
 """Models module exports for Cross-Condition PECT-JEPA."""
-from .attention import MultiheadSelfAttention, MultiheadCrossAttention, MLP, TransformerBlock
-from .tokenizer import DualDomainTokenizer
+from .attention import MLP, MultiheadCrossAttention, MultiheadSelfAttention, TransformerBlock
 from .context_encoder import ContextEncoder
-from .target_encoder import TargetEncoder
-from .predictor import CrossConditionPredictor, PredictorBlock
 from .cross_condition_jepa import CrossConditionJEPA, compute_vicreg_loss
+from .predictor import CrossConditionPredictor, PredictorBlock
+from .target_encoder import TargetEncoder
+from .tokenizer import LocalContrastTokenizer
 
 __all__ = [
     "MultiheadSelfAttention",
     "MultiheadCrossAttention",
     "MLP",
     "TransformerBlock",
-    "DualDomainTokenizer",
+    "LocalContrastTokenizer",
     "ContextEncoder",
     "TargetEncoder",
     "CrossConditionPredictor",

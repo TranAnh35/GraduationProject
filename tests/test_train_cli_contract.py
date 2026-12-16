@@ -1,11 +1,11 @@
-"""Hợp đồng CLI cho `src/train.py` đường rebuild (G1).
+"""Hợp đồng CLI cho `src/train.py` — đường chạy duy nhất của rebuild.
 
-Thay thế bản cũ (pin các cờ của kiến trúc exp70/c_B đã xoá). Gói này đảm bảo:
-1. Mặc định là arm A1 trên toàn bộ pool 16 file (`--fold -1`), không train trên test.
-2. Mỗi arm dựng đúng cờ regularizer của PLAN.md mục 5.3; A3 sweep λ_s.
-3. Cờ của kiến trúc cũ (`--use_condition_token`, `--tokenizer_arch`, ...) bị
-   argparse từ chối, không âm thầm chạy một biến thể khác.
-4. `train.py` không còn đường pretrain trên mọi file (`all_files`).
+Sau cắt tỉa 2026-12-17 (không còn arm/control):
+1. Mặc định train trên toàn bộ source pool 16 file (`--fold -1`), không train trên test.
+2. Cờ cơ chế còn lại là `--no-ema` / `--no-vicreg`; mọi cờ của kiến trúc cũ
+   (`--arm`, `--control`, `--lambda-suff`, `--tokenizer_arch`, ...) bị argparse
+   từ chối, không âm thầm chạy một biến thể khác.
+3. `train.py` không còn đường pretrain trên mọi file (`all_files`).
 """
 import glob
 import sys
@@ -19,41 +19,34 @@ if str(REPO) not in sys.path:
 import torch  # noqa: E402,F401  (train.py pulls torch at import time)
 
 from src import train  # noqa: E402
-from src.configs.config import arm_config  # noqa: E402
 from src.data.split import split_by_k  # noqa: E402
 
 
 class TestRebuildCLIContract(unittest.TestCase):
-    def test_defaults_are_a1_full_pool(self):
+    def test_defaults_are_full_pool_single_objective(self):
         a = train.parse_args([])
-        self.assertEqual(a.arm, "A1")
-        self.assertEqual(a.control, "real")
-        self.assertEqual(a.fold, -1)
         self.assertEqual(a.epochs, 12)
-        self.assertIsNone(a.lambda_suff)
+        self.assertEqual(a.fold, -1)
+        self.assertEqual(a.seed, 42)
+        self.assertFalse(a.no_ema)
+        self.assertFalse(a.no_vicreg)
+        # Khái niệm arm/control đã bị xoá cùng các thí nghiệm sinh ra chúng
+        for gone in ("arm", "control", "lambda_suff"):
+            self.assertFalse(hasattr(a, gone), gone)
 
-    def test_arm_presets_match_plan(self):
-        a0 = arm_config("A0")
-        self.assertFalse(a0.use_ema_target)
-        self.assertFalse(a0.use_vicreg)
-        self.assertEqual(a0.sigreg_weight, 0.0)
-        self.assertEqual(a0.suff_weight, 0.0)
-
-        a1 = arm_config("A1")
-        self.assertTrue(a1.use_ema_target)
-        self.assertTrue(a1.use_vicreg)
-
-        a2 = arm_config("A2")
-        self.assertFalse(a2.use_ema_target)
-        self.assertFalse(a2.use_vicreg)
-        self.assertGreater(a2.sigreg_weight, 0.0)
-
-        for lam in (0.03, 0.1, 0.3):
-            self.assertEqual(arm_config("A3", suff_weight=lam).suff_weight, lam)
-        self.assertGreater(arm_config("A4").care_weight, 0.0)
+    def test_mechanism_flags_map_to_config(self):
+        cfg = train.build_config(train.parse_args([]))
+        self.assertTrue(cfg.use_ema_target)
+        self.assertTrue(cfg.use_vicreg)
+        cfg = train.build_config(train.parse_args(["--no-ema", "--no-vicreg"]))
+        self.assertFalse(cfg.use_ema_target)
+        self.assertFalse(cfg.use_vicreg)
 
     def test_deleted_legacy_flags_rejected(self):
-        for flag, value in (("--tokenizer_arch", "wiener_rtf"),
+        for flag, value in (("--arm", "A1"),
+                            ("--control", "const"),
+                            ("--lambda-suff", "0.1"),
+                            ("--tokenizer_arch", "wiener_rtf"),
                             ("--use_condition_token", "true"),
                             ("--condition_modulation", "adaln"),
                             ("--pretrain_scope", "all_files"),
@@ -62,12 +55,6 @@ class TestRebuildCLIContract(unittest.TestCase):
             with self.subTest(flag=flag):
                 with self.assertRaises(SystemExit):
                     train.parse_args([flag, value])
-
-    def test_invalid_arm_and_control_rejected(self):
-        with self.assertRaises(SystemExit):
-            train.parse_args(["--arm", "A9"])
-        with self.assertRaises(SystemExit):
-            train.parse_args(["--control", "bogus"])
 
     def test_fold_selection_sizes(self):
         files = sorted(glob.glob(str(REPO / "data" / "**" / "*.tdms"), recursive=True))

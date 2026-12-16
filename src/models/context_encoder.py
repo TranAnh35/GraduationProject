@@ -13,10 +13,7 @@ import torch.nn as nn
 
 from .attention import TransformerBlock
 
-try:
-    from ..configs.config import CrossConditionConfig
-except ImportError:  # Allow legacy top-level ``models.context_encoder`` imports.
-    from configs.config import CrossConditionConfig
+from ..configs.config import CrossConditionConfig
 
 
 class ContextEncoder(nn.Module):
@@ -38,7 +35,7 @@ class ContextEncoder(nn.Module):
         ])
         self.norm = nn.LayerNorm(config.embed_dim)
 
-    def forward(self, tokens: torch.Tensor, pos: torch.Tensor, **_ignored) -> torch.Tensor:
+    def forward(self, tokens: torch.Tensor, pos: torch.Tensor) -> torch.Tensor:
         h = tokens + pos
         for blk in self.blocks:
             h = blk(h)

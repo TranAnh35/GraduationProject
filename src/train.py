@@ -1,13 +1,10 @@
-"""CLI huấn luyện duy nhất của đường rebuild.
+"""CLI huấn luyện duy nhất của đường rebuild: `python -m src.train`.
 
-Ví dụ:
-    python -m src.train --arm A3 --lambda-suff 0.1 --epochs 12
-    python -m src.train --arm A1 --fold 0          # LOCO fold 0: train 14, val 2
-    python -m src.train --arm A1 --control const   # C-const trên arm A1
-
-Train mặc định trên toàn bộ source pool 16 file của `split_by_k`
-(`--fold -1`). File test không bao giờ vào dataset; `--fold k` giữ một ô
-condition (2 file) làm val cho driver chọn arm.
+Mặc định train trên toàn bộ source pool 16 file của `split_by_k`
+(`--fold -1`); `--fold k` (0..7) giữ một ô condition (2 file) làm val theo
+`leave_one_cell_out` (14 train / 2 val). File test không bao giờ vào dataset.
+Không còn khái niệm arm/control sau cắt tỉa 2026-12-17: hai cờ cơ chế còn
+lại là `--no-ema` và `--no-vicreg` để chẩn đoán sụp đổ biểu diễn.
 """
 from __future__ import annotations
 
@@ -25,13 +22,11 @@ os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 import numpy as np
 import torch
 
-# Chạy được cả khi thư mục gốc repo đã có trên sys.path (cwd) lẫn khi gọi
-# `python src/train.py` từ nơi khác.
 _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from src.configs.config import ARMS, CONTROLS, arm_config  # noqa: E402
+from src.configs.config import CrossConditionConfig  # noqa: E402
 from src.data.paired_dataset import PairedPECTDataset  # noqa: E402
 from src.data.pairs import build_pairs, pairs_to_file_tuples  # noqa: E402
 from src.data.split import leave_one_cell_out, split_by_k  # noqa: E402
@@ -41,11 +36,6 @@ from src.pipeline.trainer import RebuildTrainer  # noqa: E402
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="PECT rebuild JEPA training (single run path)")
-    p.add_argument("--arm", choices=list(ARMS), default="A1")
-    p.add_argument("--control", choices=list(CONTROLS), default="real",
-                   help="real (thật) | const (C-const) | shuf (C-shuf)")
-    p.add_argument("--lambda-suff", type=float, default=None,
-                   help="λ_s của L_suff cho A3; mặc định 0.1, sweep {0.03, 0.1, 0.3}")
     p.add_argument("--epochs", type=int, default=12)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--fold", type=int, default=-1,
@@ -54,13 +44,30 @@ def parse_args(argv=None):
     p.add_argument("--batch-size", type=int, default=256)
     p.add_argument("--lr", type=float, default=4e-4)
     p.add_argument("--grid-stride", type=int, default=4)
-    p.add_argument("--num-partitions", type=int, default=10)
+    p.add_argument("--num-partitions", type=int, default=10,
+                   help="số partition mẫu cặp mỗi epoch (macro-cycle, xem PairedPECTDataset)")
     p.add_argument("--samples-per-epoch", type=int, default=None,
-                   help="giới hạn mẫu/epoch (smoke test); None = toàn bộ partition")
+                   help="giới hạn mẫu/epoch (smoke test); None = một partition")
     p.add_argument("--max-steps-per-epoch", type=int, default=None)
+    p.add_argument("--no-ema", action="store_true", help="target = chính context encoder (stop-grad)")
+    p.add_argument("--no-vicreg", action="store_true", help="tắt VICReg trên latent context")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--data-dir", default="data")
     return p.parse_args(argv)
+
+
+def build_config(args) -> CrossConditionConfig:
+    return CrossConditionConfig(
+        seed=args.seed,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        lr=args.lr,
+        grid_stride=args.grid_stride,
+        num_partitions=args.num_partitions,
+        samples_per_epoch=args.samples_per_epoch,
+        use_ema_target=not args.no_ema,
+        use_vicreg=not args.no_vicreg,
+    )
 
 
 def select_train_files(pool, fold: int):
@@ -84,21 +91,16 @@ def main(argv=None) -> int:
     files = [f for f in files if not f.endswith("_index.tdms")]
     split = split_by_k(files)
     train_files, val_files = select_train_files(split["source_pool"], args.fold)
-    # Chỉ họ S ở G1 (D12); build_pairs vẫn kiểm tra đủ 224 cặp trên pool đầy đủ
-    # trước khi cắt theo file train của fold.
+    # Chỉ họ S (cùng specimen, đổi condition); build_pairs vẫn kiểm tra đủ
+    # 224 cặp trên pool đầy đủ trước khi cắt theo file train của fold.
     pairs_all = build_pairs(split["source_pool"])
     allowed = pairs_to_file_tuples(
         [p for p in pairs_all if p["family"] == "S"
          and p["a"] in train_files and p["b"] in train_files])
 
-    config = arm_config(args.arm, seed=args.seed, suff_weight=args.lambda_suff,
-                        control=args.control, epochs=args.epochs,
-                        batch_size=args.batch_size, lr=args.lr,
-                        grid_stride=args.grid_stride, num_partitions=args.num_partitions,
-                        samples_per_epoch=args.samples_per_epoch)
-    print(f"[train] arm={args.arm} control={args.control} suff={config.suff_weight} "
-          f"ema={config.use_ema_target} vicreg={config.use_vicreg} sigreg={config.sigreg_weight} "
-          f"care={config.care_weight} train_files={len(train_files)} val_files={len(val_files)} "
+    config = build_config(args)
+    print(f"[train] ema={config.use_ema_target} vicreg={config.use_vicreg} "
+          f"train_files={len(train_files)} val_files={len(val_files)} "
           f"S_pairs={len(allowed)}", flush=True)
 
     dataset = PairedPECTDataset(
@@ -110,11 +112,9 @@ def main(argv=None) -> int:
     device = torch.device(args.device)
     trainer = RebuildTrainer(model, config, device=device)
 
-    suffix = f"{args.arm.lower()}"
-    if args.control != "real":
-        suffix += f"_{args.control}"
-    if args.arm == "A3":
-        suffix += f"_lam{config.suff_weight:g}"
+    suffix = "ema" if config.use_ema_target else "stopgrad"
+    if not config.use_vicreg:
+        suffix += "_novicreg"
     if args.fold >= 0:
         suffix += f"_fold{args.fold}"
     out_dir = args.out_dir or os.path.join("experiments", "rebuild", "runs", suffix)
@@ -122,8 +122,6 @@ def main(argv=None) -> int:
                            max_steps_per_epoch=args.max_steps_per_epoch)
     manifest = {
         "run_path": "restart:src/train.py",
-        "arm": args.arm,
-        "control": args.control,
         "config": vars(config),
         "split_fingerprint": split["fingerprint"],
         "train_files": train_files,
