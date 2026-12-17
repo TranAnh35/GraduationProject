@@ -27,7 +27,15 @@ LOSS_KEYS = ("total_loss", "pred_loss", "var_loss", "cov_loss", "vicreg_loss")
 HISTORY_KEYS = ("epoch", *LOSS_KEYS, "lr", "seconds", "grad_norm", "ema_drift",
                 "heldout_pred_loss")
 
-_console = Console()
+
+def _get_console() -> Console:
+    """Console auto; ép terminal khi PECT_RICH_TERMINAL=1 (subprocess trên Colab/Jupyter)."""
+    if os.environ.get("PECT_RICH_TERMINAL"):
+        return Console(force_terminal=True)
+    return Console()
+
+
+_console = _get_console()
 
 
 def _scalar(value) -> float:
@@ -62,7 +70,8 @@ class RebuildTrainer:
 
     def train(self, dataset, out_dir: str, epochs: Optional[int] = None,
               max_steps_per_epoch: Optional[int] = None, eval_fn=None,
-              resume_ckpt: Optional[str] = None) -> Dict[str, Any]:
+              resume_ckpt: Optional[str] = None, num_workers: int = 0,
+              pin_memory: Optional[bool] = None) -> Dict[str, Any]:
         cfg = self.config
         epochs = int(epochs or cfg.epochs)
         os.makedirs(out_dir, exist_ok=True)
@@ -116,8 +125,10 @@ class RebuildTrainer:
                 started = time.time()
                 if hasattr(dataset, "set_epoch"):
                     dataset.set_epoch(epoch)
-                loader = DataLoader(dataset, batch_size=int(cfg.batch_size), shuffle=True,
-                                    num_workers=0, drop_last=False)
+                loader = DataLoader(
+                    dataset, batch_size=int(cfg.batch_size), shuffle=True,
+                    num_workers=int(num_workers), drop_last=False,
+                    pin_memory=self.device.type == "cuda" if pin_memory is None else pin_memory)
                 self.model.train()
                 sums: Dict[str, float] = {k: 0.0 for k in LOSS_KEYS}
                 grad_sum = 0.0

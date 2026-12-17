@@ -12,11 +12,13 @@ hướng train — mọi họ S/C/M đều được hỗ trợ, kể cả cặp 
 None dataset tự sinh mọi cặp cùng specimen.
 """
 
+import os
 import random
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
+from rich.console import Console
 from rich.progress import (BarColumn, Progress, SpinnerColumn, TextColumn,
                            TimeRemainingColumn)
 from torch.utils.data import Dataset
@@ -61,10 +63,14 @@ class PairedPECTDataset(Dataset):
         transform_table = get_transform_table(transform_csv)
         self.scans_by_specimen: Dict[str, List[Dict]] = {}
         loaded = []
+        if os.environ.get("PECT_RICH_TERMINAL"):
+            _console = Console(force_terminal=True)
+        else:
+            _console = Console()
         with Progress(
                 SpinnerColumn(), TextColumn("[bold blue]{task.description}"),
                 BarColumn(), TextColumn("{task.completed}/{task.total}"),
-                TimeRemainingColumn()) as progress:
+                TimeRemainingColumn(), console=_console) as progress:
             task = progress.add_task("Loading canonical C-scans", total=len(self.file_paths))
             for fpath in self.file_paths:
                 meta = extract_file_metadata(fpath)

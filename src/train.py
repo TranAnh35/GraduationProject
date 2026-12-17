@@ -59,6 +59,8 @@ def parse_args(argv=None):
                         "(nạp weights + optimizer + scaler + history + LR step)")
     p.add_argument("--pair-families", default="S,C,M",
                    help="họ cặp được phép, cách nhau bởi dấu phẩy (mặc định tất cả)")
+    p.add_argument("--num-workers", type=int, default=0,
+                   help="DataLoader workers cho data loading (Colab nên 4)")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--data-dir", default="data")
     return p.parse_args(argv)
@@ -151,7 +153,7 @@ def main(argv=None) -> int:
     out_dir = args.out_dir or os.path.join("experiments", "rebuild", "runs", suffix)
     result = trainer.train(dataset, out_dir=out_dir, epochs=args.epochs,
                            max_steps_per_epoch=args.max_steps_per_epoch,
-                           resume_ckpt=args.resume)
+                           resume_ckpt=args.resume, num_workers=args.num_workers)
     manifest = {
         "run_path": "restart:src/train.py",
         "config": vars(config),
