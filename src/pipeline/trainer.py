@@ -190,7 +190,7 @@ class RebuildTrainer:
                     + (f" heldout_pred=[green]{history['heldout_pred_loss'][-1]:.4f}[/]"
                        if history["heldout_pred_loss"][-1] is not None else "")
                     + f" [dim]({history['seconds'][-1]}s, lr={history['lr'][-1]:.2e})[/]")
-                torch.save({
+                state = {
                     "model_state": self.model.state_dict(),
                     "optimizer_state": optimizer.state_dict(),
                     "scaler_state": scaler.state_dict(),
@@ -198,7 +198,13 @@ class RebuildTrainer:
                     "epoch": epoch,
                     "step": step,
                     "history": history,
-                }, checkpoint_path)
+                }
+                torch.save(state, checkpoint_path)
+                # Snapshot định kỳ để eval_latent so được các epoch giữa
+                # (checkpoint.pt chỉ giữ bản mới nhất — thường là điểm overfit).
+                if epoch % 5 == 0 or epoch == epochs:
+                    torch.save(state, os.path.join(
+                        out_dir, f"checkpoint_ep{epoch:03d}.pt"))
 
         table = Table(title=f"Training summary ({epochs} epochs)", show_lines=False)
         for col in ("epoch", "lr", *LOSS_KEYS, "grad_norm", "ema_drift", "heldout_pred_loss", "sec"):
