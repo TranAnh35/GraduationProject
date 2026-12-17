@@ -96,7 +96,7 @@ class RebuildTrainer:
             ckpt = torch.load(resume_ckpt, map_location=self.device, weights_only=False)
             self.model.load_state_dict(ckpt["model_state"])
             saved_cfg = ckpt.get("config") or {}
-            for key in ("seed", "batch_size", "lr", "grid_stride"):
+            for key in ("seed", "batch_size", "lr", "grid_stride", "pred_loss_type"):
                 if key in saved_cfg and getattr(cfg, key, None) != saved_cfg[key]:
                     _console.print(
                         f"[yellow]resume: config.{key} hien tai={getattr(cfg, key)} "

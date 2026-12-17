@@ -29,11 +29,14 @@ song song.
   `log(ptp(x_p)/ptp(b))`; căn dấu theo đỉnh nền median trong patch.
 - Encoder 4-block transformer D=64; predictor **không** condition token;
   target = EMA (mặc định) hoặc stop-grad (`--no-ema`).
-- Loss = `normalized_probe_l1` + VICReg scan-centered (`--no-vicreg` để tắt).
+- Loss = L1 thô trên latent (`pred_loss_type="l1"`, default từ 2026-12-17;
+  `--pred-loss-type normalized_l1` giữ arm z-score) + VICReg scan-centered
+  (`--no-vicreg` để tắt).
 - Không còn arm/control/L_suff/CARE/SIGReg/BT — đã xoá 2026-12-17 sau khi các
   thí nghiệm tương ứng không thắng control (JOURNAL).
 - Split duy nhất: `split_by_k` → 16 file pool + 65 test theo k=1..4;
-  `leave_one_cell_out` → 8 fold val; pretrain chỉ họ S (112 cặp).
+  `leave_one_cell_out` → 8 fold val; pretrain mọi họ cặp S/C/M trong train
+  fold (fold0: 170 cặp — D12, DESIGN.md).
 - Eval: **đã xoá toàn bộ** `src/evaluation/` + `src/data/background.py` +
   `tests/test_metric_differential.py` (2026-12-17, quyết định của người dùng:
   các đánh giá trước bị thiên kiến, không còn giá trị tham khảo). Khi quay lại

@@ -61,10 +61,10 @@ def parse_args(argv=None):
                    help="họ cặp được phép, cách nhau bởi dấu phẩy (mặc định tất cả)")
     p.add_argument("--num-workers", type=int, default=0,
                    help="DataLoader workers cho data loading (Colab nên 4)")
-    p.add_argument("--pred-loss-type", default="normalized_l1",
-                   choices=["normalized_l1", "l1"],
-                   help="normalized_l1 = z-score từng probe (bất biến scale); "
-                        "l1 = L1 thô trên latent (giữ gradient biên độ)")
+    p.add_argument("--pred-loss-type", default="l1",
+                   choices=["l1", "normalized_l1"],
+                   help="l1 = L1 thô trên latent (default, giữ gradient biên độ); "
+                        "normalized_l1 = z-score từng probe (bất biến scale)")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--data-dir", default="data")
     return p.parse_args(argv)
@@ -152,7 +152,7 @@ def main(argv=None) -> int:
     trainer = RebuildTrainer(model, config, device=device)
 
     suffix = "ema" if config.use_ema_target else "stopgrad"
-    if config.pred_loss_type != "normalized_l1":
+    if config.pred_loss_type != "l1":
         suffix += f"_{config.pred_loss_type}"
     if not config.use_vicreg:
         suffix += "_novicreg"

@@ -37,7 +37,10 @@ class CrossConditionConfig:
     num_target_rays: int = 3
 
     # Objective còn lại: masked latent prediction + VICReg trên latent context
-    pred_loss_type: str = "normalized_l1"  # normalized_l1 | l1
+    # l1 = L1 thô (default từ 2026-12-17: giữ gradient biên độ, thoái hoá ít
+    # hơn normalized_l1 ~30-40% trên ablation S-only 30ep — xem JOURNAL);
+    # normalized_l1 = z-score từng probe, bất biến scale (arm chẩn đoán).
+    pred_loss_type: str = "l1"  # l1 | normalized_l1
     use_ema_target: bool = True
     ema_momentum_start: float = 0.996
     ema_momentum_end: float = 0.999

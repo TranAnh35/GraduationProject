@@ -128,8 +128,11 @@ L = pred_loss + vicreg_loss
 ```
 
 - `pred_loss`: masked latent prediction — wedge context của A, wedge bù của B,
-  dự đoán latent của B tại wedge bị che. Loss là probe-wise normalized L1
-  (`normalized_probe_l1`, `src/models/cross_condition_jepa.py`).
+  dự đoán latent của B tại wedge bị che. Loss là L1 thô trên latent
+  (`pred_loss_type="l1"`, default từ 2026-12-17); arm chẩn đoán
+  `normalized_probe_l1` (z-score từng probe, bất biến scale) còn giữ qua
+  `--pred-loss-type normalized_l1`. Cả hai nhánh trong
+  `src/models/cross_condition_jepa.py`.
 - `vicreg_loss`: hai nhánh, mỗi nhánh = variance + covariance, trung bình
   (`compute_patch_probe_vicreg` + `compute_vicreg_loss` trong
   `src/models/cross_condition_jepa.py`):
