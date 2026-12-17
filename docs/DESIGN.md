@@ -130,8 +130,19 @@ L = pred_loss + vicreg_loss
 - `pred_loss`: masked latent prediction — wedge context của A, wedge bù của B,
   dự đoán latent của B tại wedge bị che. Loss là probe-wise normalized L1
   (`normalized_probe_l1`, `src/models/cross_condition_jepa.py`).
-- `vicreg_loss`: VICReg trên latent context đã center theo scan
-  (`compute_vicreg_loss`), bật mặc định, tắt bằng `--no-vicreg`.
+- `vicreg_loss`: hai nhánh, mỗi nhánh = variance + covariance, trung bình
+  (`compute_patch_probe_vicreg` + `compute_vicreg_loss` trong
+  `src/models/cross_condition_jepa.py`):
+  - **Trong-patch**: variance/covariance giữa 16 context probe của cùng patch —
+    chống collapse trong-patch (đo smoke 2026-12-17: không VICReg thì std giữa
+    probe ~0.001; bản pooled cũ chỉ đạt ~0.02). `var_gamma=0.5`.
+  - **Giữa-patch**: VICReg trên patch-mean latent, center theo scan
+    (`scan_centered_vicreg`) — đa dạng giữa các scan trong batch mà không
+    thưởng cho khác biệt condition.
+  Bật mặc định, tắt bằng `--no-vicreg`. Kết quả fold0 12 epoch (JOURNAL
+  2026-12-17): var_loss 0.47→0.019, within-patch std ~0.55, pred_loss ổn định
+  ~0.46; run `--no-vicreg` cùng fold: pred_loss trôi 0.44→0.64, within-patch
+  std ~0.009 — VICReg bản mới là điều kiện cần cho biểu diễn không collapse.
 
 Đây là toàn bộ objective còn lại sau cắt tỉa. Các biến thể đã thử và **loại**
 (SIGReg, `L_suff`, CARE-PECT, Barlow-Twins xuyên condition, control const/shuf,

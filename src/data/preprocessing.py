@@ -7,9 +7,11 @@ Pipeline duy nhất (theo đúng thứ tự code chạy):
 
 Transform hình học đọc từ `data/ground_truth/raw_tdms_rotate_crop.csv`:
 rotate 90°k, flip_lr/flip_ud, crop viền (mặc định 15px từ dòng `__global__`).
-Match file->dòng CSV bằng basename, fallback timestamp `YYYYMMDD_HHMMSS`
-(trường hợp tên file trên đĩa lệch nhẹ so với key CSV, vd `z1_` vs `z1mm_`).
-Không match được -> ValueError (fail-closed, giống hành vi cũ).
+Match file->dòng CSV theo 3 mức: basename -> timestamp `YYYYMMDD_HHMMSS` ->
+stem (basename bỏ timestamp; cần cho file có timestamp trong CSV bị ghi sai,
+vd `hall_aircore_mixed_..._z3` — CSV ghi `20260125_215815` ≈ timestamp z1+3s
+trong khi file thật là `20260126_094628`). Không match được -> ValueError
+(fail-closed, giống hành vi cũ).
 
 `preprocess_file` là contract public cho mọi caller (train dataset, đo
 premise, downstream sau này) — không caller nào được tự lắp lại pipeline.
@@ -32,6 +34,12 @@ from .waveform_io import (
 
 DEFAULT_TRANSFORM_CSV = "data/ground_truth/raw_tdms_rotate_crop.csv"
 _TIMESTAMP_RE = re.compile(r"(\d{8})_(\d{6})")
+_STEM_RE = re.compile(r"_\d{8}_\d{6}(\.tdms)?$")
+
+
+def _stem_of(basename: str) -> str:
+    """Tên file bỏ đuôi `.tdms` và timestamp `YYYYMMDD_HHMMSS` cuối cùng."""
+    return _STEM_RE.sub("", basename.removesuffix(".tdms"))
 
 
 def resolve_transform_csv_path(csv_path: Optional[str] = None) -> Path:
@@ -60,13 +68,15 @@ def resolve_transform_csv_path(csv_path: Optional[str] = None) -> Path:
 def load_transform_table(csv_path: Optional[str] = None) -> Dict[str, Dict]:
     """Đọc CSV thành bảng tra cứu.
 
-    Trả `{"by_name": {basename: params}, "by_timestamp": {ts: basename}}`.
-    Dòng `__global__` cung cấp crop mặc định cho các dòng thiếu field crop.
+    Trả `{"by_name": {basename: params}, "by_timestamp": {ts: basename},
+    "by_stem": {stem: [basename]}}`. Dòng `__global__` cung cấp crop mặc định
+    cho các dòng thiếu field crop.
     """
     path = resolve_transform_csv_path(csv_path)
     default_crop = {"crop_top": 15, "crop_bottom": 15, "crop_left": 15, "crop_right": 15}
     by_name: Dict[str, Dict] = {}
     by_timestamp: Dict[str, str] = {}
+    by_stem: Dict[str, list] = {}
 
     with open(path, "r", encoding="utf-8") as f:
         for row in csv.DictReader(f):
@@ -93,8 +103,9 @@ def load_transform_table(csv_path: Optional[str] = None) -> Dict[str, Dict]:
             m = _TIMESTAMP_RE.search(base)
             if m:
                 by_timestamp.setdefault(m.group(0), base)
+            by_stem.setdefault(_stem_of(base), []).append(base)
 
-    return {"by_name": by_name, "by_timestamp": by_timestamp}
+    return {"by_name": by_name, "by_timestamp": by_timestamp, "by_stem": by_stem}
 
 
 _TRANSFORM_TABLE: Optional[Dict[str, Dict]] = None
@@ -111,7 +122,7 @@ def get_transform_table(
 
 
 def match_transform(file_path: str, table: Dict[str, Dict]) -> Dict:
-    """Tra transform cho một file TDMS: basename trước, timestamp sau.
+    """Tra transform cho một file TDMS: basename -> timestamp -> stem.
 
     Trả bản copy của params kèm `match_strategy`/`source_key`. Không khớp ->
     ValueError (fail-closed: transform sai làm mất giá trị mọi đo lường sau đó).
@@ -129,6 +140,17 @@ def match_transform(file_path: str, table: Dict[str, Dict]) -> Dict:
             t = dict(table["by_name"][hit])
             t["match_strategy"] = "timestamp"
             return t
+
+    stem_hits = table["by_stem"].get(_stem_of(base), [])
+    if len(stem_hits) == 1:
+        t = dict(table["by_name"][stem_hits[0]])
+        t["match_strategy"] = "stem"
+        return t
+    if len(stem_hits) > 1:
+        raise ValueError(
+            f"Stem '{_stem_of(base)}' khớp {len(stem_hits)} dòng CSV "
+            f"cho '{file_path}': {stem_hits} — cần timestamp để phân biệt."
+        )
 
     raise ValueError(
         f"Không có transform trong CSV cho '{file_path}' (basename='{base}'). "

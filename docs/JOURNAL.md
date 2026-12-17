@@ -284,3 +284,19 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   (hinge `gamma=1.0` không đạt), `cov_loss` ≈ 0. Smoke 160 step chưa kết
   luận được nhưng ủng hộ lo ngại VICReg áp đảo — quyết định trọng số/tắt VICReg
   để sau khi có run dài hơn.
+- 2026-12-17: **sửa VICReg theo đúng quần thể + fold mặc định (quyết định
+  người dùng).** (a) `--fold` mặc định `-1`→`0`: train mặc định trên 14 file
+  LOCO (val 2 file không vào dataset), `-1` chỉ cho run cuối. (b) Điều tra
+  file "thiếu CSV": không thiếu — timestamp trong CSV bị ghi sai
+  (`hall_aircore_mixed_..._z3`: CSV `20260125_215815` ≈ z1+3s vs file thật
+  `20260126_094628`); thêm match strategy `stem` (basename bỏ timestamp) →
+  coverage 81/81 (71 basename + 9 timestamp + 1 stem, 0 ambiguity). (c) VICReg:
+  smoke A/B phát hiện collapse trong-patch — không VICReg: std giữa 25 probe
+  ~0.001, pred_loss trôi lên 0.64/12 epoch; VICReg cũ (pooled batch) chỉ đạt
+  ~0.02 vì đo sai quần thể. Sửa: `compute_patch_probe_vicreg` đo variance/cov
+  giữa 16 context probe **của cùng patch** + `var_gamma` 1.0→0.5 (thang cũ
+  không bao giờ đạt). Kết quả fold0 12 epoch: var_loss 0.47→0.019,
+  within-patch std ~0.55 (≈ across-patch 0.57), pred_loss ổn định ~0.46;
+  `--no-vicreg` cùng fold: pred_loss 0.44→0.64, within-patch std ~0.009.
+  Runs: `experiments/rebuild/runs/{vicreg_probe,novicreg_probe,
+  vicreg_patch_probe,fold0_vicreg_new,fold0_novicreg}/`.

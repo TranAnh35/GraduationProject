@@ -72,6 +72,31 @@ def compute_vicreg_loss(z: torch.Tensor, var_weight: float = 1.0, cov_weight: fl
     return var_weight * var_loss + cov_weight * cov_loss, var_loss, cov_loss
 
 
+def compute_patch_probe_vicreg(h_ctx: torch.Tensor, var_weight: float = 1.0,
+                               cov_weight: float = 1.0, gamma: float = 1.0,
+                               eps: float = 1e-4
+                               ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """VICReg trong phạm vi một patch: variance/covariance GIỮA các probe context.
+
+    `h_ctx`: [B, N_ctx, D]. Khác `compute_vicreg_loss` (quần thể = cả batch đã
+    center theo scan, đo đa dạng giữa các patch) — hàm này đo đa dạng giữa
+    N_ctx probe của cùng patch, đúng chỗ collapse trong-patch xảy ra (smoke
+    2026-12-17: without VICReg std giữa probe ~0.001). Không cần center theo
+    scan vì phương sai trong patch bất biến với hằng số chung của scan.
+    Trả (vic, var_loss, cov_loss) trung bình trên batch, cùng convention.
+    """
+    z = h_ctx.float()                                # [B, N, D]
+    B, N, D = z.shape
+    std = z.std(dim=1, unbiased=False)               # [B, D]
+    var_loss = torch.mean(F.relu(gamma - std))
+    zc = z - z.mean(dim=1, keepdim=True)
+    cov = torch.bmm(zc.transpose(1, 2), zc) / max(N - 1, 1)   # [B, D, D]
+    cov_off = cov - torch.diag_embed(torch.diagonal(cov, dim1=1, dim2=2))
+    cov_loss = ((cov_off ** 2).sum(dim=(1, 2)) / D).mean()
+    vic = var_weight * var_loss + cov_weight * cov_loss
+    return vic, var_loss, cov_loss
+
+
 class CrossConditionJEPA(nn.Module):
     def __init__(self, config: Optional[CrossConditionConfig] = None):
         super().__init__()
@@ -138,26 +163,22 @@ class CrossConditionJEPA(nn.Module):
         else:
             pred_loss = F.l1_loss(H_pred_b.float(), H_tgt_b.float())
 
-        n_ctx = H_ctx_a.shape[1]
-        flat_ctx = H_ctx_a.reshape(B * n_ctx, -1)
-        scan_id_expanded = None
-        if scan_id is not None:
-            scan_id_expanded = scan_id.unsqueeze(1).expand(-1, n_ctx).reshape(-1)
-
         zero = torch.tensor(0.0, device=device)
         var_loss = cov_loss = vicreg_loss = zero
 
         if cfg.use_vicreg and (cfg.var_weight > 0 or cfg.cov_weight > 0):
-            use_sc = cfg.scan_centered_vicreg
-            vic_probe, var_p, cov_p = compute_vicreg_loss(
-                flat_ctx, var_weight=cfg.var_weight, cov_weight=cfg.cov_weight,
-                gamma=cfg.var_gamma,
-                scan_id=scan_id_expanded if use_sc else None, min_group_size=2 * n_ctx)
+            # Nhánh 1: đa dạng GIỮA các probe trong cùng patch (chống collapse
+            # trong-patch — quần thể đúng là N_ctx probe của từng patch).
+            vic_probe, var_p, cov_p = compute_patch_probe_vicreg(
+                H_ctx_a, var_weight=cfg.var_weight, cov_weight=cfg.cov_weight,
+                gamma=cfg.var_gamma)
+            # Nhánh 2: đa dạng latent patch-mean GIỮA các scan trong batch
+            # (center theo scan để không thưởng cho khác biệt condition).
             patch_ctx = H_ctx_a.mean(dim=1)
             vic_patch, var_t, cov_t = compute_vicreg_loss(
                 patch_ctx, var_weight=cfg.var_weight, cov_weight=cfg.cov_weight,
                 gamma=cfg.var_gamma,
-                scan_id=scan_id if use_sc else None, min_group_size=2)
+                scan_id=scan_id if cfg.scan_centered_vicreg else None, min_group_size=2)
             vicreg_loss = 0.5 * (vic_probe + vic_patch)
             var_loss, cov_loss = 0.5 * (var_p + var_t), 0.5 * (cov_p + cov_t)
 

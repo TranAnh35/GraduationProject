@@ -29,11 +29,13 @@ Pipeline theo đúng thứ tự code chạy:
    flip_ud, crop viền theo `data/ground_truth/raw_tdms_rotate_crop.csv`
    (crop mặc định 15px từ dòng `__global__`).
 
-Transform được tra bằng **basename**, fallback **timestamp `YYYYMMDD_HHMMSS`**
-(10 file Hall_Pot_Core có tên lệch nhẹ so với key CSV, vd `z1_` vs `z1mm_`).
-Không khớp → `ValueError` (fail-closed). Trên source_pool 16 file: 12 basename
-+ 4 timestamp. `load_transform_table`/`get_transform_table` parse CSV một lần;
-`PairedPECTDataset` truyền `transform_table` dùng chung cho 16 file.
+Transform được tra theo 3 mức: **basename** → **timestamp `YYYYMMDD_HHMMSS`**
+→ **stem** (basename bỏ timestamp; cần cho file mà timestamp trong CSV bị ghi
+sai — `hall_aircore_mixed_..._z3`: CSV ghi `20260125_215815` ≈ timestamp z1+3s
+trong khi file thật là `20260126_094628`). Không khớp → `ValueError`
+(fail-closed). Trên 81 file: 71 basename + 9 timestamp + 1 stem; stem ambiguity
+→ raise. `load_transform_table`/`get_transform_table` parse CSV một lần;
+`PairedPECTDataset` truyền `transform_table` dùng chung cho các file train.
 
 ### 1.1 Split (`split_by_k`)
 
@@ -72,8 +74,10 @@ trên cặp đổi specimen là không xác định (K3). `train.py` chỉ truy�
 
 8 fold trên 16 file pool: mỗi fold giữ 1 ô `(sensor, waveform, liftoff)` = 2 file
 làm val (14 train / 2 val). Val có tổ hợp condition chưa thấy, mọi mức trục đều đã
-thấy. Dùng cho early stop/chọn siêu tham số. CLI: `--fold -1` (mặc định, train cả
-16) hoặc `--fold 0..7`.
+thấy. Dùng cho early stop/chọn siêu tham số. CLI: `--fold 0..7` (mặc định `0` —
+train trên 14 file, val 2 file không bao giờ vào dataset); `--fold -1` chỉ cho
+run cuối train cả 16 file pool. Pair được dựng trên source_pool rồi lọc về các
+cặp S có cả hai file ∈ train — tương đương dựng trực tiếp trên 14 file train.
 
 ### 1.4 LOSO nội bộ
 

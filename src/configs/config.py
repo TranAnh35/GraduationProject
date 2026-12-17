@@ -44,7 +44,7 @@ class CrossConditionConfig:
     use_vicreg: bool = True
     var_weight: float = 0.5
     cov_weight: float = 0.2
-    var_gamma: float = 1.0
+    var_gamma: float = 0.5
     scan_centered_vicreg: bool = True
 
     # Huấn luyện

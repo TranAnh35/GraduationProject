@@ -38,8 +38,9 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description="PECT rebuild JEPA training (single run path)")
     p.add_argument("--epochs", type=int, default=12)
     p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--fold", type=int, default=-1,
-                   help="-1 = train cả 16 file pool; 0..7 = LOCO fold (train 14 / val 2)")
+    p.add_argument("--fold", type=int, default=0,
+                   help="0..7 = LOCO fold (train 14 / val 2, mặc định 0); "
+                        "-1 = train cả 16 file pool")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--batch-size", type=int, default=256)
     p.add_argument("--lr", type=float, default=4e-4)

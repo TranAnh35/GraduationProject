@@ -1,7 +1,8 @@
 """Hợp đồng CLI cho `src/train.py` — đường chạy duy nhất của rebuild.
 
 Sau cắt tỉa 2026-12-17 (không còn arm/control):
-1. Mặc định train trên toàn bộ source pool 16 file (`--fold -1`), không train trên test.
+1. Mặc định train theo LOCO fold (`--fold 0`: 14 train / 2 val), không train
+   trên file val hay test; `-1` chỉ dùng cho run cuối trên cả pool 16 file.
 2. Cờ cơ chế còn lại là `--no-ema` / `--no-vicreg`; mọi cờ của kiến trúc cũ
    (`--arm`, `--control`, `--lambda-suff`, `--tokenizer_arch`, ...) bị argparse
    từ chối, không âm thầm chạy một biến thể khác.
@@ -26,7 +27,7 @@ class TestRebuildCLIContract(unittest.TestCase):
     def test_defaults_are_full_pool_single_objective(self):
         a = train.parse_args([])
         self.assertEqual(a.epochs, 12)
-        self.assertEqual(a.fold, -1)
+        self.assertEqual(a.fold, 0)
         self.assertEqual(a.seed, 42)
         self.assertFalse(a.no_ema)
         self.assertFalse(a.no_vicreg)
