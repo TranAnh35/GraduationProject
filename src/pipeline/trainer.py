@@ -23,7 +23,8 @@ from torch.utils.data import DataLoader
 
 from ..models.cross_condition_jepa import CrossConditionJEPA
 
-LOSS_KEYS = ("total_loss", "pred_loss", "var_loss", "cov_loss", "vicreg_loss")
+LOSS_KEYS = ("total_loss", "pred_loss", "var_loss", "cov_loss", "vicreg_loss",
+             "aux_loss")
 HISTORY_KEYS = ("epoch", *LOSS_KEYS, "lr", "seconds", "grad_norm", "ema_drift",
                 "heldout_pred_loss")
 

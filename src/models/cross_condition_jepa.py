@@ -108,6 +108,11 @@ class CrossConditionJEPA(nn.Module):
         self.target_encoder = TargetEncoder(config)
         self._init_target_encoder()
         self.predictor = CrossConditionPredictor(config)
+        # Aux decode head: latent context probe -> 3 dai luong vat ly
+        # (log_amp_rel_bg, log_resid_energy, log_peak_rel_bg). Chi dung khi
+        # config.aux_decode_weight > 0.
+        self.aux_head = (nn.Linear(config.embed_dim, 3)
+                         if config.aux_decode_weight > 0 else None)
 
         tgt_bank, ctx_bank = get_contiguous_star_masks(
             star_radii=tuple(config.star_radii),
@@ -125,6 +130,39 @@ class CrossConditionJEPA(nn.Module):
     def update_target_encoder(self, momentum: float = 0.996):
         if self.config.use_ema_target:
             self.target_encoder.update_ema(self.context_encoder, momentum=momentum)
+
+    @staticmethod
+    def _probe_physical_targets(x: torch.Tensor) -> torch.Tensor:
+        """3 dai luong vat ly per-probe tu patch tho [B,5,5,C] -> [B,25,3].
+
+        Giong probe_physical_targets trong experiments/drivers/eval_latent.py
+        (log_amp_rel_bg, log_resid_energy, log_peak_rel_bg).
+        """
+        B = x.shape[0]
+        xf = x.reshape(B, 25, -1).double()
+        b = xf.median(dim=1, keepdim=True).values
+        ptp_b = (b.amax(-1) - b.amin(-1)).clamp_min(1e-6)
+        ptp_p = (xf.amax(-1) - xf.amin(-1)).clamp_min(1e-6)
+        log_amp = torch.log(ptp_p / ptp_b + 1e-6)
+        resid_e = ((xf - b) ** 2).mean(-1) / (b ** 2).mean(-1).clamp_min(1e-6)
+        log_resid = torch.log(resid_e + 1e-6)
+        log_peak = torch.log(xf.abs().amax(-1) / ptp_b + 1e-6)
+        return torch.stack([log_amp, log_resid, log_peak], dim=-1).float()
+
+    @staticmethod
+    def _scan_centered(y: torch.Tensor, scan_id: torch.Tensor) -> torch.Tensor:
+        """y [B,P,K] -> y - mean(y | scan_id) theo probe-pos, trong batch.
+
+        scan_id = file A cua sample (dieu kien do); mean tinh tren cac
+        sample cung file trong batch -> residual = pattern khong gian.
+        """
+        out = y.clone()
+        for s in torch.unique(scan_id):
+            m = scan_id == s
+            if int(m.sum()) >= 2:
+                out[m] = y[m] - y[m].mean(dim=0, keepdim=True)
+            # singleton: giu raw (residual=0 se day aux head ve 0 sai)
+        return out
 
     def _encode_target(self, tokens, pos):
         if self.config.use_ema_target:
@@ -182,13 +220,27 @@ class CrossConditionJEPA(nn.Module):
             vicreg_loss = 0.5 * (vic_probe + vic_patch)
             var_loss, cov_loss = 0.5 * (var_p + var_t), 0.5 * (cov_p + cov_t)
 
-        total_loss = pred_loss + vicreg_loss
+        aux_loss = zero
+        if self.aux_head is not None:
+            phys = self._probe_physical_targets(x_a)          # [B,25,3]
+            if scan_id is not None:
+                # residual theo file (condition): buoc head phai predict
+                # pattern khong gian bat bien-condition thay vi muc
+                # condition-level (aux v1 raw target chi giu duoc
+                # condition-correlated amplitude -> resid R2 khong doi).
+                phys = self._scan_centered(phys, scan_id)
+            phys_ctx = phys[batch_arange, ctx_idx]            # [B,16,3]
+            aux_pred = self.aux_head(H_ctx_a.float())         # [B,16,3]
+            aux_loss = F.smooth_l1_loss(aux_pred, phys_ctx)
+
+        total_loss = pred_loss + vicreg_loss + cfg.aux_decode_weight * aux_loss
         return {
             "total_loss": total_loss,
             "pred_loss": pred_loss,
             "var_loss": var_loss,
             "cov_loss": cov_loss,
             "vicreg_loss": vicreg_loss,
+            "aux_loss": aux_loss,
             "H_ctx_a": H_ctx_a,
             "H_tgt_b": H_tgt_b,
             "H_pred_b": H_pred_b,

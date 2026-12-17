@@ -49,6 +49,11 @@ class CrossConditionConfig:
     cov_weight: float = 0.2
     var_gamma: float = 0.5
     scan_centered_vicreg: bool = True
+    # Aux decode loss: head nho predict 3 dai luong vat ly per-probe tu latent
+    # context (Giu kenh vat ly ma JEPA objective co the loai bo).
+    # 0.0 = tat (canonical). Ablation 2026-12-17: log_amp residual R2
+    # trained 0.01 vs RND 0.53 -> kenh bi huy, aux loss duoc bien minh.
+    aux_decode_weight: float = 0.0
 
     # Huấn luyện
     epochs: int = 12
@@ -67,5 +72,5 @@ class CrossConditionConfig:
             raise ValueError(f"spatial_topology={self.spatial_topology!r} không tồn tại; chọn 'concentric_star'")
         if self.pred_loss_type not in ("normalized_l1", "l1"):
             raise ValueError(f"pred_loss_type={self.pred_loss_type!r} không hợp lệ; chọn normalized_l1|l1")
-        if self.var_weight < 0 or self.cov_weight < 0:
-            raise ValueError("trọng số VICReg không được âm")
+        if self.var_weight < 0 or self.cov_weight < 0 or self.aux_decode_weight < 0:
+            raise ValueError("trọng số loss phụ không được âm")

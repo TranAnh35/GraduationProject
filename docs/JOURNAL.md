@@ -392,3 +392,33 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   đổi objective. Drivers: `experiments/rebuild/runs/ablate_s30_l1/`,
   `experiments/rebuild/eval/{s30l1_ep005,s30l1_ep015,s30l1_ep030,
   s30l1_ep030_defect}/`.
+- 2026-12-17: **eval residual decodability + aux decode loss — kenh vat ly
+  bat bien-condition duoc bao toan.** Tiep noi ablation l1:
+  (a) `scratch/analyze_invariant.py` do condition-invariance theo tung truc
+  tren cap S: liftoff-only moi dai luong |r|>0.89 (ke ca bien do);
+  sensor-only timing/tan so |r|>0.9 nhung bien do sap; waveform-only moi
+  dai luong |r|~1.0 nhung chu yeu AM (bien doi xac dinh, khong phai nhieu).
+  (b) Phat hien phuong phap: trong 1 condition cell, dai luong vat ly hau
+  het LA HANG SO theo patch (val std ~0) -> R2 raw vo nghia. `eval_latent`
+  them `condition_residuals` (y - mean theo condition-group, rieng train/val)
+  -> `physical_resid_decodability_r2` + `invariant_resid_decodability_r2`
+  (target constant tren val -> null). Ket qua l1 ep30: log_amp resid
+  trained 0.010 vs RND 0.535 -> training huy kenh pattern khong gian.
+  (c) Aux decode loss: `aux_decode_weight` (default 0.0) + `aux_head`
+  Linear(embed_dim->3) predict 3 physical targets per-probe tu H_ctx_a;
+  CLI `--aux-decode-weight`; aux_loss vao LOSS_KEYS. v1 target RAW: raw
+  phys R2 -4.6->-1.8, rank 4.25 nhung resid R2 khong doi (0.03) va
+  retrieval ve chance 50 -> head chi giu condition-level amplitude.
+  v2 target RESIDUAL (physical - mean theo scan_id trong batch,
+  `_scan_centered`, singleton giu raw): weight 0.5, S-only 30ep ->
+  **log_amp resid R2 = 0.798 (vs RND 0.535, baseline 0.010)**, peak resid
+  0.18, retrieval median 73.1 (tot nhat), liftoff val 0.375 (tu 0.0);
+  chi phi: heldout pred_loss 0.549 (vs 0.405), log_peak RAW R2 -98.5
+  (he qua dung: condition-level component bi loai co chu dich),
+  effective rank 1.73. aux_loss plateau ~0.103 (noise floor batch-resid).
+  Ket luan: residual aux loss la co che dung de giu thong tin vat ly
+  bat bien-condition; can sweep weight {0.1,0.25,0.5,1.0} tim diem can
+  bang voi JEPA pred_loss, va kiem chung tren all-family pairs.
+  Drivers: `experiments/rebuild/runs/ablate_s30_{aux01,auxr05}/`,
+  eval `experiments/rebuild/eval/s30aux{01,r05}_ep030/`,
+  `s30auxr05_ep015/`.

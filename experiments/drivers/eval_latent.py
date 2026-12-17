@@ -42,8 +42,69 @@ from src.models.cross_condition_jepa import CrossConditionJEPA  # noqa: E402
 
 EPS = 1e-6
 PHYSICAL_NAMES = ["log_amp_rel_bg", "log_resid_energy", "log_peak_rel_bg"]
+# Dai luong bat bien-condition da do tren cap S (scratch/analyze_invariant.py):
+# timing/tan so bat bien qua liftoff+sensor (|r|>0.9), waveform bien doi xac
+# dinh. Danh gia tren patch-MEAN trace -> patch-mean latent.
+INVARIANT_NAMES = ["t_peak", "t_centroid", "t_rise50", "spec_centroid",
+                   "dom_freq", "decay_slope", "zcr"]
 CONDITION_AXES = ["sensor", "waveform", "liftoff"]
 DEFECT_WIN = 3  # cửa sổ (2*win+1)^2 pixel quanh mỗi probe cho mật độ defect
+
+
+def patch_invariant_targets(x: torch.Tensor) -> np.ndarray:
+    """7 dai luong invariant-condition tu patch-mean trace -> [B,7] float64.
+
+    Mirror scratch/analyze_invariant.py::patch_quantities nhung giu dang
+    numpy de dung chung ridge_r2. Moi patch [5,5,C] -> mean trace [C].
+    """
+    p = x.reshape(x.shape[0], 25, -1).double().mean(dim=1).numpy()  # [B,T]
+    B, T = p.shape
+    out = np.zeros((B, len(INVARIANT_NAMES)), dtype=np.float64)
+    t = np.arange(T)
+    for i in range(B):
+        tr = p[i] - np.median(p[i])
+        env = np.abs(tr)
+        env_s = np.convolve(env, np.ones(5) / 5, mode="same")
+        out[i, 0] = float(np.argmax(env_s))                     # t_peak
+        out[i, 1] = float((t * env_s).sum() / (env_s.sum() + 1e-9))  # t_centroid
+        pk = env_s.max()
+        above = np.nonzero(env_s > 0.5 * pk)[0]
+        out[i, 2] = float(above[0]) if len(above) else float(T)  # t_rise50
+        sp = np.abs(np.fft.rfft(tr * np.hanning(T)))
+        freqs = np.fft.rfftfreq(T)
+        denom = sp.sum() + 1e-9
+        out[i, 3] = float((freqs * sp).sum() / denom)           # spec_centroid
+        out[i, 4] = float(freqs[np.argmax(sp)])                 # dom_freq
+        ip = int(np.argmax(env_s))
+        tail = env_s[ip:]
+        tt = np.arange(len(tail))
+        out[i, 5] = (float(np.polyfit(tt, np.log(tail + 1e-9), 1)[0])
+                     if len(tail) > 4 and tail.sum() > 1e-9 else 0.0)
+        out[i, 6] = float(len(np.nonzero(np.diff(np.sign(tr)))[0]) / T)  # zcr
+    return out
+
+
+def condition_residuals(y: np.ndarray, groups: list) -> np.ndarray:
+    """y [M,K] -> y - mean(y | group) tính TRONG chính tập được truyền.
+
+    Tách thành phần condition-level (hằng số theo condition cell) khỏi
+    pattern không gian patch-level — phần sau mới là thông tin vật lý
+    bất biến-condition mà latent nên chứa. Gọi riêng cho train/val vì
+    condition group của val là unseen combo.
+    """
+    y = np.asarray(y, dtype=np.float64)
+    res = y.copy()
+    uniq = {}
+    for i, g in enumerate(groups):
+        uniq.setdefault(g, []).append(i)
+    for idx in uniq.values():
+        idx = np.asarray(idx)
+        res[idx] -= y[idx].mean(axis=0)
+    return res
+
+
+def _cond_key(meta: dict):
+    return (meta["specimen"], meta["sensor"], meta["waveform"], meta["liftoff"])
 
 
 def load_defect_masks(repo_root: Path) -> dict:
@@ -231,6 +292,43 @@ def evaluate(model, cfg, ds, fold, args, device, masks=None) -> dict:
     probe_va = np.arange(len(y_tr), len(y_tr) + len(y_va))
     phys_r2 = ridge_r2(all_h, all_y, probe_tr, probe_va)
 
+    # --- residual decodability: latent -> (dai luong vat ly - mean theo
+    # condition-group). Do "pattern khong gian" cua dai luong, phan duy nhat
+    # la thong tin bat bien-condition; raw target hau het la hang so theo
+    # condition cell (da do: val std ~ 0) nen R2 raw vo nghia.
+    grp_tr = [_cond_key(m) for m in metas_tr]
+    grp_va = [_cond_key(m) for m in metas_va]
+
+    # probe-level amplitude residuals (3 target co san)
+    y_res_tr = condition_residuals(
+        y_tr, [g for g in grp_tr for _ in range(25)])
+    y_res_va = condition_residuals(y_va, [g for g in grp_va for _ in range(25)])
+    y_res_all = np.concatenate([y_res_tr, y_res_va])
+    phys_res_r2 = ridge_r2(all_h, y_res_all, probe_tr, probe_va)
+    # target constant tren val -> R2 vo nghia, danh dau None
+    va_res_std = y_res_va.std(axis=0)
+    phys_res_r2 = [None if (va_res_std[j] < 1e-8 or not np.isfinite(v))
+                   else round(v, 4)
+                   for j, v in enumerate(phys_res_r2)]
+
+    # patch-level invariant residuals (7 target timing/tan so)
+    yinv_tr = patch_invariant_targets(x_tr)
+    yinv_va = patch_invariant_targets(x_va)
+    yinv_res_tr = condition_residuals(yinv_tr, grp_tr)
+    yinv_res_va = condition_residuals(yinv_va, grp_va)
+    mu_z, sd_z = z_tr.mean(0), z_tr.std(0) + 1e-8
+    Xtr = (z_tr - mu_z) / sd_z
+    Xva = (z_va - mu_z) / sd_z
+    inv_res_r2 = []
+    inv_va_std = yinv_res_va.std(axis=0)
+    for j in range(yinv_tr.shape[1]):
+        if inv_va_std[j] < 1e-8:
+            inv_res_r2.append(None)
+            continue
+        r = Ridge(alpha=1.0).fit(Xtr, yinv_res_tr[:, j])
+        v = float(r.score(Xva, yinv_res_va[:, j]))
+        inv_res_r2.append(round(v, 4) if np.isfinite(v) else None)
+
     # --- defect decodability (GT mask): mật độ defect per-probe + presence per-patch
     defect = {}
     if masks:
@@ -309,6 +407,9 @@ def evaluate(model, cfg, ds, fold, args, device, masks=None) -> dict:
         "n_cross_pairs": n_pairs,
         "physical_decodability_r2": dict(zip(PHYSICAL_NAMES, [round(v, 4) for v in phys_r2])),
         "physical_decodability_r2_mean": round(float(np.mean(phys_r2)), 4),
+        "physical_resid_decodability_r2": dict(
+            zip(PHYSICAL_NAMES, phys_res_r2)),
+        "invariant_resid_decodability_r2": dict(zip(INVARIANT_NAMES, inv_res_r2)),
         "defect_decodability": defect,
         "condition_decodability": cond,
         "effective_rank_patch_mean": round(eff_rank, 2),

@@ -65,6 +65,9 @@ def parse_args(argv=None):
                    choices=["l1", "normalized_l1"],
                    help="l1 = L1 thô trên latent (default, giữ gradient biên độ); "
                         "normalized_l1 = z-score từng probe (bất biến scale)")
+    p.add_argument("--aux-decode-weight", type=float, default=0.0,
+                   help="trọng số aux decode loss (latent -> 3 đại lượng vật lý "
+                        "per-probe); 0 = tắt (canonical)")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--data-dir", default="data")
     return p.parse_args(argv)
@@ -82,6 +85,7 @@ def build_config(args) -> CrossConditionConfig:
         use_ema_target=not args.no_ema,
         use_vicreg=not args.no_vicreg,
         pred_loss_type=args.pred_loss_type,
+        aux_decode_weight=args.aux_decode_weight,
     )
 
 
@@ -131,6 +135,7 @@ def main(argv=None) -> int:
             ("samples/epoch", args.samples_per_epoch or "auto (total/partitions)"),
             ("ema", config.use_ema_target), ("vicreg", config.use_vicreg),
             ("pred_loss", config.pred_loss_type),
+            ("aux_decode", config.aux_decode_weight),
             ("device", args.device), ("seed", args.seed),
             ("data_dir", args.data_dir),
             ("resume", args.resume or "-"),
@@ -154,6 +159,8 @@ def main(argv=None) -> int:
     suffix = "ema" if config.use_ema_target else "stopgrad"
     if config.pred_loss_type != "l1":
         suffix += f"_{config.pred_loss_type}"
+    if config.aux_decode_weight > 0:
+        suffix += f"_aux{config.aux_decode_weight:g}"
     if not config.use_vicreg:
         suffix += "_novicreg"
     if args.fold >= 0:
