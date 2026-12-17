@@ -7,8 +7,9 @@ hoán vị cố định theo cycle, và sau K epoch toàn bộ universe được
 một lần không trùng không sót (xem `set_epoch`). Khi `samples_per_epoch`
 được đặt tường minh, dataset lấy mẫu phân tầng theo cặp thay thế.
 
-`allowed_file_pairs` (từ `src/data/pairs.py`) giới hạn các cặp có hướng;
-đường train chỉ truyền họ S.
+`allowed_file_pairs` (từ `src/data/pairs.py`) xác định trực tiếp các cặp có
+hướng train — mọi họ S/C/M đều được hỗ trợ, kể cả cặp xuyên specimen; khi
+None dataset tự sinh mọi cặp cùng specimen.
 """
 
 import random
@@ -90,22 +91,30 @@ class PairedPECTDataset(Dataset):
             entry["scan_id"] = scan_idx
             self.scans_by_specimen.setdefault(meta["specimen"], []).append(entry)
 
-        # Mọi cặp có hướng A != B trên cùng specimen, rồi lọc theo allowed_file_pairs.
+        # Cặp có hướng: khi `allowed_file_pairs` được truyền (đường train luôn
+        # truyền, gồm mọi họ S/C/M), dựng trực tiếp từ danh sách đó qua tra
+        # file_path -> entry, cho phép cặp xuyên specimen. Khi None, mặc định
+        # mọi cặp cùng specimen (A != B).
         self.directed_pairs: List[Tuple[Dict, Dict]] = []
-        for scan_list in self.scans_by_specimen.values():
-            for i, scan_a in enumerate(scan_list):
-                for j, scan_b in enumerate(scan_list):
-                    if i != j:
-                        self.directed_pairs.append((scan_a, scan_b))
-
         if allowed_file_pairs is not None:
-            keep = set(allowed_file_pairs)
+            entry_by_path = {e["file_path"]: e for _fp, _m, e in loaded}
+            missing = [(a, b) for a, b in allowed_file_pairs
+                       if a not in entry_by_path or b not in entry_by_path]
+            if missing:
+                raise ValueError(
+                    f"allowed_file_pairs chứa {len(missing)} cặp không khớp file "
+                    f"trong dataset, ví dụ {missing[0]}")
             self.directed_pairs = [
-                (sa, sb) for sa, sb in self.directed_pairs
-                if (sa["file_path"], sb["file_path"]) in keep
+                (entry_by_path[a], entry_by_path[b]) for a, b in allowed_file_pairs
             ]
+        else:
+            for scan_list in self.scans_by_specimen.values():
+                for i, scan_a in enumerate(scan_list):
+                    for j, scan_b in enumerate(scan_list):
+                        if i != j:
+                            self.directed_pairs.append((scan_a, scan_b))
             if not self.directed_pairs:
-                raise ValueError("allowed_file_pairs không khớp cặp nào trong dataset")
+                raise ValueError("dataset không sinh được cặp nào")
 
         num_pairs = len(self.directed_pairs)
         print(f"Loaded {len(self.scans_by_specimen)} specimens with total {num_pairs} directed condition pairs (A -> B != B -> A).")

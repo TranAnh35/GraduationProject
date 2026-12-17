@@ -62,13 +62,15 @@ nhân tố, giữ ít nhất 1 nhân tố.
 
 | Họ | Định nghĩa | Số cặp (16 file) | Dùng ở |
 |---|---|---:|---|
-| S | cùng specimen, đổi 1–3 condition | 112 | pretrain (duy nhất) |
-| C | cùng condition, đổi specimen | 16 | chưa dùng |
-| M | đổi cả specimen và condition | 96 | chưa dùng |
+| S | cùng specimen, đổi 1–3 condition | 112 | pretrain |
+| C | cùng condition, đổi specimen | 16 | pretrain |
+| M | đổi cả specimen và condition | 96 | pretrain |
 
-Tổng 224 cặp. C/M không dùng vì F8: defect 3 specimen gần như rời nhau — dense
-trên cặp đổi specimen là không xác định (K3). `train.py` chỉ truyền họ S vào
-`PairedPECTDataset` qua `allowed_file_pairs`.
+Tổng 224 cặp. Từ 2026-12-17 train dùng **cả 3 họ**: `train.py` truyền mọi cặp
+có cả hai file ∈ train của fold vào `allowed_file_pairs`, và
+`PairedPECTDataset` dựng `directed_pairs` trực tiếp từ danh sách đó (hỗ trợ
+cặp xuyên specimen). Lưu ý F8: dense trên cặp đổi specimen là không xác định
+(K3) — mọi đánh giá dense phải giới hạn họ S.
 
 ### 1.3 Val trong train (`leave_one_cell_out`)
 
@@ -77,7 +79,8 @@ làm val (14 train / 2 val). Val có tổ hợp condition chưa thấy, mọi m�
 thấy. Dùng cho early stop/chọn siêu tham số. CLI: `--fold 0..7` (mặc định `0` —
 train trên 14 file, val 2 file không bao giờ vào dataset); `--fold -1` chỉ cho
 run cuối train cả 16 file pool. Pair được dựng trên source_pool rồi lọc về các
-cặp S có cả hai file ∈ train — tương đương dựng trực tiếp trên 14 file train.
+cặp được phép (S/C/M) có cả hai file ∈ train — tương đương dựng trực tiếp trên
+14 file train.
 
 ### 1.4 LOSO nội bộ
 

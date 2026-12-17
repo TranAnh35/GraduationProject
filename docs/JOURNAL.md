@@ -300,6 +300,14 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   `--no-vicreg` cùng fold: pred_loss 0.44→0.64, within-patch std ~0.009.
   Runs: `experiments/rebuild/runs/{vicreg_probe,novicreg_probe,
   vicreg_patch_probe,fold0_vicreg_new,fold0_novicreg}/`.
+- 2026-12-17: **train dùng cả 3 họ pair S/C/M** (D12 sửa trong DESIGN.md).
+  `train.py` bỏ lọc `family=="S"`; `PairedPECTDataset` dựng `directed_pairs`
+  trực tiếp từ `allowed_file_pairs` qua tra `file_path` (hỗ trợ cặp xuyên
+  specimen; `allowed=None` vẫn giữ hành vi cũ = mọi cặp cùng specimen, eval
+  driver không đổi). Fold0: 84 → **170 cặp**, universe 786,080 patch-pair.
+  `--resume` thêm vào `src.train` (weights+optimizer+scaler+history+LR step);
+  tqdm → `rich.progress`. Notebook Colab `colab/train_rebuild.ipynb` dùng
+  `subprocess.run` + `--num-partitions 1` (full universe mỗi epoch).
 - 2026-12-17: **estimator lớp 2 đầu tiên (`experiments/drivers/eval_latent.py`, spec
   DESIGN.md mục 6).** Đo trên fold0 checkpoint `fold0_vicreg_new` + RND cùng
   config (JSON: `experiments/rebuild/eval/fold0_fold0_vicreg_new/

@@ -97,12 +97,12 @@ def main(argv=None) -> int:
     files = [f for f in files if not f.endswith("_index.tdms")]
     split = split_by_k(files)
     train_files, val_files = select_train_files(split["source_pool"], args.fold)
-    # Chỉ họ S (cùng specimen, đổi condition); build_pairs vẫn kiểm tra đủ
-    # 224 cặp trên pool đầy đủ trước khi cắt theo file train của fold.
+    # Mọi họ cặp được phép (S/C/M) có cả hai file thuộc train của fold;
+    # build_pairs vẫn kiểm tra đủ 224 cặp trên pool đầy đủ trước khi cắt.
     pairs_all = build_pairs(split["source_pool"])
     allowed = pairs_to_file_tuples(
-        [p for p in pairs_all if p["family"] == "S"
-         and p["a"] in train_files and p["b"] in train_files])
+        [p for p in pairs_all
+         if p["a"] in train_files and p["b"] in train_files])
 
     config = build_config(args)
     try:
@@ -114,7 +114,7 @@ def main(argv=None) -> int:
         for k, v in [
             ("fold", f"{args.fold} (train={len(train_files)}, val={len(val_files)})"
              if args.fold >= 0 else f"-1 full pool ({len(train_files)} files)"),
-            ("S_pairs", len(allowed)),
+            ("pairs", len(allowed)),
             ("epochs", args.epochs), ("batch", args.batch_size),
             ("lr", args.lr), ("grid_stride", args.grid_stride),
             ("partitions", args.num_partitions),
@@ -129,7 +129,7 @@ def main(argv=None) -> int:
     except ImportError:
         print(f"[train] ema={config.use_ema_target} vicreg={config.use_vicreg} "
               f"train_files={len(train_files)} val_files={len(val_files)} "
-              f"S_pairs={len(allowed)}", flush=True)
+              f"pairs={len(allowed)}", flush=True)
 
     dataset = PairedPECTDataset(
         file_paths=train_files, grid_stride=args.grid_stride,
@@ -155,7 +155,7 @@ def main(argv=None) -> int:
         "source_pool": split["source_pool"],
         "train_files": train_files,
         "val_files": val_files,
-        "n_s_pairs": len(allowed),
+        "n_pairs": len(allowed),
         "trainer": result["manifest"],
         "git": _git_info(),
     }

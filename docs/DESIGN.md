@@ -59,7 +59,7 @@ Ba kết luận rút ra, dùng cho toàn bộ thiết kế:
 | D9 | Task là localization, không phải anomaly detection | 3 mask GT đều khác rỗng ⇒ không có scan bình thường |
 | D10 | Lean hậu kiểm, phạm vi hẹp — **đã xây dựng lại 2026-12-17** (17 module, 227 định lý) | xem `proofs/README.md` |
 | D11 | Xoá code chết theo gate, không giữ "để tham khảo" | git là cơ chế rollback |
-| D12 | Không dùng pair C/M ở pretrain | F8: dense không xác định; chỉ họ S (112 cặp) |
+| D12 | ~~Không dùng pair C/M ở pretrain~~ → **sửa 2026-12-17**: train cả 3 họ S/C/M | F8 vẫn đúng cho *dense eval*: mọi đánh giá dense giới hạn họ S; pretrain dùng full 224 cặp |
 | D13 | ~~`λ_s` sweep~~ → **đã đóng**: `L_suff`, CARE, SIGReg, Barlow-Twins và toàn bộ khái niệm arm bị xoá 2026-12-17 | A3/A4 không thắng control; objective hiện chỉ còn pred + VICReg |
 
 ## 4. Kiến trúc hiện hành

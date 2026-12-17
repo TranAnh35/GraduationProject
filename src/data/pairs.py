@@ -9,8 +9,10 @@ Luật: cặp có hướng của hai file phân biệt, giữ ít nhất một t
 | C | cùng condition, đổi specimen | 16 |
 | M | đổi cả specimen và condition | 96 |
 
-Tổng 224. G1 chỉ dùng họ S (D12: dense không xác định trên C/M vì defect ba
-specimen gần như rời nhau); C/M để G2 ablation bằng objective toàn cục.
+Tổng 224. Đường rebuild train trên **cả 3 họ** (quyết định 2026-12-17):
+mọi cặp có hướng có cả hai file thuộc tập train của fold đều vào
+`allowed_file_pairs`; `PairedPECTDataset` dựng cặp trực tiếp từ danh sách
+này nên cặp xuyên specimen (C/M) hoạt động như cặp cùng specimen.
 
 `build_pairs` tự kiểm tra số lượng cho pool 16 file của `cross_specimen` và
 fail cứng khi inventory lệch — một file lạc không được âm thầm tạo cặp mới.
