@@ -57,6 +57,8 @@ def parse_args(argv=None):
     p.add_argument("--resume", default=None,
                    help="đường dẫn checkpoint.pt để tiếp tục train tới --epochs "
                         "(nạp weights + optimizer + scaler + history + LR step)")
+    p.add_argument("--pair-families", default="S,C,M",
+                   help="họ cặp được phép, cách nhau bởi dấu phẩy (mặc định tất cả)")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--data-dir", default="data")
     return p.parse_args(argv)
@@ -97,12 +99,13 @@ def main(argv=None) -> int:
     files = [f for f in files if not f.endswith("_index.tdms")]
     split = split_by_k(files)
     train_files, val_files = select_train_files(split["source_pool"], args.fold)
-    # Mọi họ cặp được phép (S/C/M) có cả hai file thuộc train của fold;
+    # Mọi họ cặp được phép (mặc định S/C/M) có cả hai file thuộc train của fold;
     # build_pairs vẫn kiểm tra đủ 224 cặp trên pool đầy đủ trước khi cắt.
+    families = {f.strip() for f in args.pair_families.split(",") if f.strip()}
     pairs_all = build_pairs(split["source_pool"])
     allowed = pairs_to_file_tuples(
-        [p for p in pairs_all
-         if p["a"] in train_files and p["b"] in train_files])
+        [p for p in pairs_all if p["family"] in families
+         and p["a"] in train_files and p["b"] in train_files])
 
     config = build_config(args)
     try:
@@ -114,7 +117,7 @@ def main(argv=None) -> int:
         for k, v in [
             ("fold", f"{args.fold} (train={len(train_files)}, val={len(val_files)})"
              if args.fold >= 0 else f"-1 full pool ({len(train_files)} files)"),
-            ("pairs", len(allowed)),
+            ("pairs", f"{len(allowed)} ({args.pair_families})"),
             ("epochs", args.epochs), ("batch", args.batch_size),
             ("lr", args.lr), ("grid_stride", args.grid_stride),
             ("partitions", args.num_partitions),
@@ -156,6 +159,7 @@ def main(argv=None) -> int:
         "train_files": train_files,
         "val_files": val_files,
         "n_pairs": len(allowed),
+        "pair_families": sorted(families),
         "trainer": result["manifest"],
         "git": _git_info(),
     }
