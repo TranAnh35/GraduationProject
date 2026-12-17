@@ -16,8 +16,9 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
+from rich.progress import (BarColumn, Progress, SpinnerColumn, TextColumn,
+                           TimeRemainingColumn)
 from torch.utils.data import Dataset
-from tqdm import tqdm
 
 from .preprocessing import get_transform_table, preprocess_file
 from .split import extract_file_metadata
@@ -59,23 +60,29 @@ class PairedPECTDataset(Dataset):
         transform_table = get_transform_table(transform_csv)
         self.scans_by_specimen: Dict[str, List[Dict]] = {}
         loaded = []
-        for fpath in tqdm(self.file_paths, desc="Loading canonical C-scans"):
-            meta = extract_file_metadata(fpath)
-            cscan = preprocess_file(
-                fpath,
-                temporal_samples=temporal_samples,
-                transform_table=transform_table,
-            )
-            sY, sX, C = cscan.shape
-            padded = np.pad(cscan, ((self.pad, self.pad), (self.pad, self.pad), (0, 0)), mode="edge")
-            loaded.append((fpath, meta, {
-                "file_path": fpath,
-                "meta": meta,
-                "sY": sY,
-                "sX": sX,
-                "C": C,
-                "padded": padded,
-            }))
+        with Progress(
+                SpinnerColumn(), TextColumn("[bold blue]{task.description}"),
+                BarColumn(), TextColumn("{task.completed}/{task.total}"),
+                TimeRemainingColumn()) as progress:
+            task = progress.add_task("Loading canonical C-scans", total=len(self.file_paths))
+            for fpath in self.file_paths:
+                meta = extract_file_metadata(fpath)
+                cscan = preprocess_file(
+                    fpath,
+                    temporal_samples=temporal_samples,
+                    transform_table=transform_table,
+                )
+                progress.advance(task)
+                sY, sX, C = cscan.shape
+                padded = np.pad(cscan, ((self.pad, self.pad), (self.pad, self.pad), (0, 0)), mode="edge")
+                loaded.append((fpath, meta, {
+                    "file_path": fpath,
+                    "meta": meta,
+                    "sY": sY,
+                    "sX": sX,
+                    "C": C,
+                    "padded": padded,
+                }))
 
         # Stable per-FILE identity (0..len(loaded)-1), NOT the directed-pair index:
         # scan_id dùng làm nhóm VICReg theo scan, phải là file chứ không phải cặp.

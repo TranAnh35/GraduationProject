@@ -3,6 +3,8 @@
 Mặc định train trên toàn bộ source pool 16 file của `split_by_k`
 (`--fold -1`); `--fold k` (0..7) giữ một ô condition (2 file) làm val theo
 `leave_one_cell_out` (14 train / 2 val). File test không bao giờ vào dataset.
+`--resume <checkpoint.pt>` tiếp tục train tới tổng `--epochs` (nạp weights +
+optimizer + scaler + history + LR step).
 Không còn khái niệm arm/control sau cắt tỉa 2026-12-17: hai cờ cơ chế còn
 lại là `--no-ema` và `--no-vicreg` để chẩn đoán sụp đổ biểu diễn.
 """
@@ -52,6 +54,9 @@ def parse_args(argv=None):
     p.add_argument("--max-steps-per-epoch", type=int, default=None)
     p.add_argument("--no-ema", action="store_true", help="target = chính context encoder (stop-grad)")
     p.add_argument("--no-vicreg", action="store_true", help="tắt VICReg trên latent context")
+    p.add_argument("--resume", default=None,
+                   help="đường dẫn checkpoint.pt để tiếp tục train tới --epochs "
+                        "(nạp weights + optimizer + scaler + history + LR step)")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--data-dir", default="data")
     return p.parse_args(argv)
@@ -117,6 +122,7 @@ def main(argv=None) -> int:
             ("ema", config.use_ema_target), ("vicreg", config.use_vicreg),
             ("device", args.device), ("seed", args.seed),
             ("data_dir", args.data_dir),
+            ("resume", args.resume or "-"),
         ]:
             t.add_row(k, str(v))
         Console().print(t)
@@ -141,7 +147,8 @@ def main(argv=None) -> int:
         suffix += f"_fold{args.fold}"
     out_dir = args.out_dir or os.path.join("experiments", "rebuild", "runs", suffix)
     result = trainer.train(dataset, out_dir=out_dir, epochs=args.epochs,
-                           max_steps_per_epoch=args.max_steps_per_epoch)
+                           max_steps_per_epoch=args.max_steps_per_epoch,
+                           resume_ckpt=args.resume)
     manifest = {
         "run_path": "restart:src/train.py",
         "config": vars(config),

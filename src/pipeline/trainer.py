@@ -16,13 +16,16 @@ from typing import Any, Dict, Optional
 
 import torch
 from rich.console import Console
+from rich.progress import (BarColumn, Progress, SpinnerColumn, TextColumn,
+                           TimeRemainingColumn)
 from rich.table import Table
 from torch.utils.data import DataLoader
-from tqdm import tqdm
 
 from ..models.cross_condition_jepa import CrossConditionJEPA
 
 LOSS_KEYS = ("total_loss", "pred_loss", "var_loss", "cov_loss", "vicreg_loss")
+HISTORY_KEYS = ("epoch", *LOSS_KEYS, "lr", "seconds", "grad_norm", "ema_drift",
+                "heldout_pred_loss")
 
 _console = Console()
 
@@ -58,7 +61,8 @@ class RebuildTrainer:
         return start + t * (end - start)
 
     def train(self, dataset, out_dir: str, epochs: Optional[int] = None,
-              max_steps_per_epoch: Optional[int] = None, eval_fn=None) -> Dict[str, Any]:
+              max_steps_per_epoch: Optional[int] = None, eval_fn=None,
+              resume_ckpt: Optional[str] = None) -> Dict[str, Any]:
         cfg = self.config
         epochs = int(epochs or cfg.epochs)
         os.makedirs(out_dir, exist_ok=True)
@@ -76,79 +80,114 @@ class RebuildTrainer:
             t = (step - warmup) / max(1, total_steps - warmup)
             return float(cfg.min_lr) + 0.5 * (float(cfg.lr) - float(cfg.min_lr)) * (1 + math.cos(math.pi * min(1.0, t)))
 
-        history: Dict[str, list] = {"epoch": [], **{k: [] for k in LOSS_KEYS}, "lr": [], "seconds": [],
-                                    "grad_norm": [], "ema_drift": [], "heldout_pred_loss": []}
+        history: Dict[str, list] = {k: [] for k in HISTORY_KEYS}
         step = 0
-        checkpoint_path = os.path.join(out_dir, "checkpoint.pt")
-        for epoch in range(1, epochs + 1):
-            started = time.time()
-            if hasattr(dataset, "set_epoch"):
-                dataset.set_epoch(epoch)
-            loader = DataLoader(dataset, batch_size=int(cfg.batch_size), shuffle=True,
-                                num_workers=0, drop_last=False)
-            self.model.train()
-            sums: Dict[str, float] = {k: 0.0 for k in LOSS_KEYS}
-            grad_sum = 0.0
-            seen = 0
-            for batch in tqdm(loader, desc=f"epoch {epoch}/{epochs}", dynamic_ncols=True):
-                for group in optimizer.param_groups:
-                    group["lr"] = lr_at(step)
-                x_a = batch["x_a"].to(self.device, non_blocking=True)
-                x_b = batch["x_b"].to(self.device, non_blocking=True)
-                scan_id = batch.get("scan_id")
-                scan_id = scan_id.to(self.device) if isinstance(scan_id, torch.Tensor) else None
-                optimizer.zero_grad(set_to_none=True)
-                with torch.amp.autocast("cuda", enabled=scaler.is_enabled()):
-                    out = self.model(x_a, x_b, scan_id=scan_id)
-                    loss = out["total_loss"]
-                if not torch.isfinite(loss):
-                    raise FloatingPointError(f"loss không hữu hạn ở epoch {epoch} step {step}: {loss}")
-                scaler.scale(loss).backward()
-                scaler.unscale_(optimizer)
-                gn = torch.nn.utils.clip_grad_norm_(
-                    [p for p in self.model.parameters() if p.requires_grad],
-                    float(cfg.grad_clip_norm))
-                grad_sum += _scalar(gn)
-                scaler.step(optimizer)
-                scaler.update()
-                if getattr(cfg, "use_ema_target", True):
-                    self.model.update_target_encoder(momentum=self._ema_momentum(epoch))
-                for k in LOSS_KEYS:
-                    sums[k] += _scalar(out[k])
-                seen += 1
-                step += 1
-                if max_steps_per_epoch is not None and seen >= int(max_steps_per_epoch):
-                    break
-            denom = max(1, seen)
-            history["epoch"].append(epoch)
-            for k in LOSS_KEYS:
-                history[k].append(sums[k] / denom)
-            history["lr"].append(lr_at(step))
-            history["seconds"].append(round(time.time() - started, 1))
-            history["grad_norm"].append(grad_sum / denom)
-            history["ema_drift"].append(self._ema_drift() if getattr(cfg, "use_ema_target", True) else 0.0)
-            if eval_fn is not None:
-                self.model.eval()
-                try:
-                    history["heldout_pred_loss"].append(float(eval_fn(self.model)))
-                finally:
-                    self.model.train()
-            else:
-                history["heldout_pred_loss"].append(None)
+        start_epoch = 1
+        if resume_ckpt:
+            ckpt = torch.load(resume_ckpt, map_location=self.device, weights_only=False)
+            self.model.load_state_dict(ckpt["model_state"])
+            saved_cfg = ckpt.get("config") or {}
+            for key in ("seed", "batch_size", "lr", "grid_stride"):
+                if key in saved_cfg and getattr(cfg, key, None) != saved_cfg[key]:
+                    _console.print(
+                        f"[yellow]resume: config.{key} hien tai={getattr(cfg, key)} "
+                        f"khac checkpoint={saved_cfg[key]} - tiep tuc voi config moi[/]")
+            if "optimizer_state" in ckpt:
+                optimizer.load_state_dict(ckpt["optimizer_state"])
+            if "scaler_state" in ckpt:
+                scaler.load_state_dict(ckpt["scaler_state"])
+            step = int(ckpt.get("step", 0))
+            saved_hist = ckpt.get("history") or {}
+            for k in HISTORY_KEYS:
+                history[k] = list(saved_hist.get(k, []))
+            start_epoch = int(ckpt.get("epoch", 0)) + 1
             _console.print(
-                f"[bold cyan]epoch {epoch}/{epochs}[/] "
-                + " ".join(f"{k}=[magenta]{history[k][-1]:.4f}[/]" for k in LOSS_KEYS)
-                + f" grad=[yellow]{history['grad_norm'][-1]:.3f}[/]"
-                f" ema_drift=[yellow]{history['ema_drift'][-1]:.4f}[/]"
-                + (f" heldout_pred=[green]{history['heldout_pred_loss'][-1]:.4f}[/]"
-                   if history["heldout_pred_loss"][-1] is not None else "")
-                + f" [dim]({history['seconds'][-1]}s, lr={history['lr'][-1]:.2e})[/]")
-            torch.save({
-                "model_state": self.model.state_dict(),
-                "config": asdict(cfg),
-                "epoch": epoch,
-                "history": history,
-            }, checkpoint_path)
+                f"[bold green]resume[/] tu {resume_ckpt}: epoch={ckpt.get('epoch')} "
+                f"step={step} -> train tiep toi epoch {epochs} "
+                f"(con {max(0, epochs - ckpt.get('epoch', 0))} epoch)")
+
+        checkpoint_path = os.path.join(out_dir, "checkpoint.pt")
+        progress = Progress(
+            SpinnerColumn(), TextColumn("[bold blue]{task.description}"),
+            BarColumn(), TextColumn("{task.completed}/{task.total}"),
+            TimeRemainingColumn(), console=_console)
+        with progress:
+            for epoch in range(start_epoch, epochs + 1):
+                started = time.time()
+                if hasattr(dataset, "set_epoch"):
+                    dataset.set_epoch(epoch)
+                loader = DataLoader(dataset, batch_size=int(cfg.batch_size), shuffle=True,
+                                    num_workers=0, drop_last=False)
+                self.model.train()
+                sums: Dict[str, float] = {k: 0.0 for k in LOSS_KEYS}
+                grad_sum = 0.0
+                seen = 0
+                task = progress.add_task(
+                    f"epoch {epoch}/{epochs}", total=max(1, len(loader)))
+                for batch in loader:
+                    for group in optimizer.param_groups:
+                        group["lr"] = lr_at(step)
+                    x_a = batch["x_a"].to(self.device, non_blocking=True)
+                    x_b = batch["x_b"].to(self.device, non_blocking=True)
+                    scan_id = batch.get("scan_id")
+                    scan_id = scan_id.to(self.device) if isinstance(scan_id, torch.Tensor) else None
+                    optimizer.zero_grad(set_to_none=True)
+                    with torch.amp.autocast("cuda", enabled=scaler.is_enabled()):
+                        out = self.model(x_a, x_b, scan_id=scan_id)
+                        loss = out["total_loss"]
+                    if not torch.isfinite(loss):
+                        raise FloatingPointError(f"loss non-finite at epoch {epoch} step {step}: {loss}")
+                    scaler.scale(loss).backward()
+                    scaler.unscale_(optimizer)
+                    gn = torch.nn.utils.clip_grad_norm_(
+                        [p for p in self.model.parameters() if p.requires_grad],
+                        float(cfg.grad_clip_norm))
+                    grad_sum += _scalar(gn)
+                    scaler.step(optimizer)
+                    scaler.update()
+                    if getattr(cfg, "use_ema_target", True):
+                        self.model.update_target_encoder(momentum=self._ema_momentum(epoch))
+                    for k in LOSS_KEYS:
+                        sums[k] += _scalar(out[k])
+                    seen += 1
+                    step += 1
+                    progress.advance(task)
+                    if max_steps_per_epoch is not None and seen >= int(max_steps_per_epoch):
+                        break
+                progress.remove_task(task)
+                denom = max(1, seen)
+                history["epoch"].append(epoch)
+                for k in LOSS_KEYS:
+                    history[k].append(sums[k] / denom)
+                history["lr"].append(lr_at(step))
+                history["seconds"].append(round(time.time() - started, 1))
+                history["grad_norm"].append(grad_sum / denom)
+                history["ema_drift"].append(self._ema_drift() if getattr(cfg, "use_ema_target", True) else 0.0)
+                if eval_fn is not None:
+                    self.model.eval()
+                    try:
+                        history["heldout_pred_loss"].append(float(eval_fn(self.model)))
+                    finally:
+                        self.model.train()
+                else:
+                    history["heldout_pred_loss"].append(None)
+                _console.print(
+                    f"[bold cyan]epoch {epoch}/{epochs}[/] "
+                    + " ".join(f"{k}=[magenta]{history[k][-1]:.4f}[/]" for k in LOSS_KEYS)
+                    + f" grad=[yellow]{history['grad_norm'][-1]:.3f}[/]"
+                    f" ema_drift=[yellow]{history['ema_drift'][-1]:.4f}[/]"
+                    + (f" heldout_pred=[green]{history['heldout_pred_loss'][-1]:.4f}[/]"
+                       if history["heldout_pred_loss"][-1] is not None else "")
+                    + f" [dim]({history['seconds'][-1]}s, lr={history['lr'][-1]:.2e})[/]")
+                torch.save({
+                    "model_state": self.model.state_dict(),
+                    "optimizer_state": optimizer.state_dict(),
+                    "scaler_state": scaler.state_dict(),
+                    "config": asdict(cfg),
+                    "epoch": epoch,
+                    "step": step,
+                    "history": history,
+                }, checkpoint_path)
 
         table = Table(title=f"Training summary ({epochs} epochs)", show_lines=False)
         for col in ("epoch", "lr", *LOSS_KEYS, "grad_norm", "ema_drift", "heldout_pred_loss", "sec"):
