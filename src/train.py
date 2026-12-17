@@ -100,9 +100,30 @@ def main(argv=None) -> int:
          and p["a"] in train_files and p["b"] in train_files])
 
     config = build_config(args)
-    print(f"[train] ema={config.use_ema_target} vicreg={config.use_vicreg} "
-          f"train_files={len(train_files)} val_files={len(val_files)} "
-          f"S_pairs={len(allowed)}", flush=True)
+    try:
+        from rich.console import Console
+        from rich.table import Table
+        t = Table(title="PECT rebuild JEPA — run config", show_header=False)
+        t.add_column("key", style="cyan", no_wrap=True)
+        t.add_column("value")
+        for k, v in [
+            ("fold", f"{args.fold} (train={len(train_files)}, val={len(val_files)})"
+             if args.fold >= 0 else f"-1 full pool ({len(train_files)} files)"),
+            ("S_pairs", len(allowed)),
+            ("epochs", args.epochs), ("batch", args.batch_size),
+            ("lr", args.lr), ("grid_stride", args.grid_stride),
+            ("partitions", args.num_partitions),
+            ("samples/epoch", args.samples_per_epoch or "auto (total/partitions)"),
+            ("ema", config.use_ema_target), ("vicreg", config.use_vicreg),
+            ("device", args.device), ("seed", args.seed),
+            ("data_dir", args.data_dir),
+        ]:
+            t.add_row(k, str(v))
+        Console().print(t)
+    except ImportError:
+        print(f"[train] ema={config.use_ema_target} vicreg={config.use_vicreg} "
+              f"train_files={len(train_files)} val_files={len(val_files)} "
+              f"S_pairs={len(allowed)}", flush=True)
 
     dataset = PairedPECTDataset(
         file_paths=train_files, grid_stride=args.grid_stride,

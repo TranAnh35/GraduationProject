@@ -15,12 +15,16 @@ from dataclasses import asdict
 from typing import Any, Dict, Optional
 
 import torch
+from rich.console import Console
+from rich.table import Table
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from ..models.cross_condition_jepa import CrossConditionJEPA
 
 LOSS_KEYS = ("total_loss", "pred_loss", "var_loss", "cov_loss", "vicreg_loss")
+
+_console = Console()
 
 
 def _scalar(value) -> float:
@@ -131,18 +135,32 @@ class RebuildTrainer:
                     self.model.train()
             else:
                 history["heldout_pred_loss"].append(None)
-            print(f"[trainer] epoch {epoch}/{epochs} " + " ".join(
-                f"{k}={history[k][-1]:.4f}" for k in LOSS_KEYS)
-                + f" grad={history['grad_norm'][-1]:.3f} ema_drift={history['ema_drift'][-1]:.4f}"
-                + (f" heldout_pred={history['heldout_pred_loss'][-1]:.4f}"
+            _console.print(
+                f"[bold cyan]epoch {epoch}/{epochs}[/] "
+                + " ".join(f"{k}=[magenta]{history[k][-1]:.4f}[/]" for k in LOSS_KEYS)
+                + f" grad=[yellow]{history['grad_norm'][-1]:.3f}[/]"
+                f" ema_drift=[yellow]{history['ema_drift'][-1]:.4f}[/]"
+                + (f" heldout_pred=[green]{history['heldout_pred_loss'][-1]:.4f}[/]"
                    if history["heldout_pred_loss"][-1] is not None else "")
-                + f" ({history['seconds'][-1]}s)", flush=True)
+                + f" [dim]({history['seconds'][-1]}s, lr={history['lr'][-1]:.2e})[/]")
             torch.save({
                 "model_state": self.model.state_dict(),
                 "config": asdict(cfg),
                 "epoch": epoch,
                 "history": history,
             }, checkpoint_path)
+
+        table = Table(title=f"Training summary ({epochs} epochs)", show_lines=False)
+        for col in ("epoch", "lr", *LOSS_KEYS, "grad_norm", "ema_drift", "heldout_pred_loss", "sec"):
+            table.add_column(col)
+        for i, ep in enumerate(history["epoch"]):
+            row = [str(ep), f"{history['lr'][i]:.2e}"]
+            row += [f"{history[k][i]:.4f}" for k in LOSS_KEYS]
+            row += [f"{history['grad_norm'][i]:.3f}", f"{history['ema_drift'][i]:.4f}"]
+            hp = history["heldout_pred_loss"][i]
+            row += [f"{hp:.4f}" if hp is not None else "-", str(history["seconds"][i])]
+            table.add_row(*row)
+        _console.print(table)
 
         manifest = {
             "seed": cfg.seed,
