@@ -300,3 +300,24 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   `--no-vicreg` cùng fold: pred_loss 0.44→0.64, within-patch std ~0.009.
   Runs: `experiments/rebuild/runs/{vicreg_probe,novicreg_probe,
   vicreg_patch_probe,fold0_vicreg_new,fold0_novicreg}/`.
+- 2026-12-17: **estimator lớp 2 đầu tiên (`experiments/drivers/eval_latent.py`, spec
+  DESIGN.md mục 6).** Đo trên fold0 checkpoint `fold0_vicreg_new` + RND cùng
+  config (JSON: `experiments/rebuild/eval/fold0_fold0_vicreg_new/
+  latent_diag.json`):
+  - held-out `pred_loss` (cặp train→val cùng specimen): trained **0.466** vs
+    RND 1.180 — alignment có khái quát.
+  - physical decodability (ridge z→3 lượng vật lý per-probe): trained
+    **R² mean −1.20** (log_peak −3.59) vs RND **+0.51** — trained **thua
+    RND**, tức training làm mất kênh biên độ/vật lý khỏi latent.
+  - condition decodability: sensor/waveform val_acc = 1.0 cả hai; liftoff
+    val_acc 0.25 < chance 0.56 (cả hai model).
+  - effective rank patch-mean: trained 4.49 vs RND 3.16.
+  - cross-condition retrieval median percentile: trained 42.3 vs RND 38.5
+    (chance = 50 — cả hai dưới chance, mẫu chỉ 14 cặp crossing).
+  - collapse sanity: within-patch std trained 0.55 (khỏe), RND 0.003.
+  Đọc thận trọng: physical targets hiện tại là lượng vật lý **generic**
+  (biên độ/ptp/năng lượng nền), không phải tín hiệu defect — chúng tương
+  quan condition nên objective bất biến-condition có động cơ loại chúng.
+  Kết luận tạm: VICReg mới chữa collapse nhưng objective hiện tại có thể
+  đang xoá đúng kênh vật lý; cần target defect-aware (GT mask) trước khi
+  phán "objective hỏng" theo cổng 6.5.
