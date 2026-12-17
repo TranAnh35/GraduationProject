@@ -43,6 +43,72 @@ from src.models.cross_condition_jepa import CrossConditionJEPA  # noqa: E402
 EPS = 1e-6
 PHYSICAL_NAMES = ["log_amp_rel_bg", "log_resid_energy", "log_peak_rel_bg"]
 CONDITION_AXES = ["sensor", "waveform", "liftoff"]
+DEFECT_WIN = 3  # cửa sổ (2*win+1)^2 pixel quanh mỗi probe cho mật độ defect
+
+
+def load_defect_masks(repo_root: Path) -> dict:
+    """Nạp GT mask binary theo specimen: {ten_specimen_lower: mask [H,W]}.
+
+    Mask nằm trong repo (data/ground_truth/<ten>/*_gt_mask.npy), không phụ
+    thuộc --data-dir vì TDMS trên Colab nằm trên Drive còn mask đã commit.
+    """
+    masks = {}
+    gt = repo_root / "data" / "ground_truth"
+    if not gt.is_dir():
+        return masks
+    for npy in sorted(gt.glob("*/*_gt_mask.npy")):
+        specimen = npy.parent.name.lower()
+        m = np.load(npy).astype(np.float64)
+        masks[specimen] = (m > 0).astype(np.float64)
+    return masks
+
+
+def _window_sums(integ: np.ndarray, rr: np.ndarray, cc: np.ndarray, win: int,
+                 H: int, W: int) -> np.ndarray:
+    """Tổng mask trong cửa sổ (2*win+1)^2 quanh từng (rr,cc) qua integral image.
+
+    Clip biên mô phỏng edge-pad của dataset (probe ngoài mép lấy pixel mép).
+    """
+    r0 = np.clip(rr - win, 0, H - 1)
+    r1 = np.clip(rr + win + 1, 0, H)
+    c0 = np.clip(cc - win, 0, W - 1)
+    c1 = np.clip(cc + win + 1, 0, W)
+    return (integ[r1, c1] - integ[r0, c1] - integ[r1, c0] + integ[r0, c0])
+
+
+def defect_density_targets(ds, eff_indices, masks: dict, win: int = DEFECT_WIN):
+    """Mật độ defect [N,25] cho từng probe của các patch eff_indices.
+
+    Mỗi probe ứng với 1 pixel (r,c)+offset trong scan 270x270 của file A;
+    specimen -> mask tương ứng. Patch không có mask -> hàng số 0.
+    """
+    n = len(eff_indices)
+    out = np.zeros((n, 25), dtype=np.float64)
+    covered = np.zeros(n, dtype=bool)
+    # integral image cache theo specimen
+    integ_cache = {}
+    for i, eff in enumerate(eff_indices):
+        eff = int(eff)
+        pair_idx, coord_idx = divmod(eff, ds.coords_per_pair)
+        r, c = ds.coords[coord_idx]
+        scan_a = ds.directed_pairs[pair_idx][0]
+        specimen = scan_a["meta"]["specimen"].lower()
+        mask = masks.get(specimen)
+        if mask is None:
+            continue
+        if specimen not in integ_cache:
+            integ_cache[specimen] = np.pad(mask.cumsum(0).cumsum(1),
+                                           ((1, 0), (1, 0)))
+        integ = integ_cache[specimen]
+        H, W = mask.shape
+        rr = np.clip(r + ds.offsets[:, 0], 0, H - 1)
+        cc = np.clip(c + ds.offsets[:, 1], 0, W - 1)
+        sums = _window_sums(integ, rr, cc, win, H, W)
+        area = (np.clip(rr + win + 1, 0, H) - np.clip(rr - win, 0, H - 1)) * \
+               (np.clip(cc + win + 1, 0, W) - np.clip(cc - win, 0, W - 1))
+        out[i] = sums / np.maximum(area, 1.0)
+        covered[i] = True
+    return out, covered
 
 
 def parse_args(argv=None):
@@ -128,7 +194,7 @@ def retrieval_percentile(z_a: np.ndarray, z_b: np.ndarray) -> dict:
             "p10": float(np.percentile(ranks, 10)), "p90": float(np.percentile(ranks, 90))}
 
 
-def evaluate(model, cfg, ds, fold, args, device) -> dict:
+def evaluate(model, cfg, ds, fold, args, device, masks=None) -> dict:
     rng = np.random.RandomState(args.seed)
     train_set = set(fold["train"])
     val_set = set(fold["val"])
@@ -164,6 +230,36 @@ def evaluate(model, cfg, ds, fold, args, device) -> dict:
     probe_tr = np.arange(len(y_tr))
     probe_va = np.arange(len(y_tr), len(y_tr) + len(y_va))
     phys_r2 = ridge_r2(all_h, all_y, probe_tr, probe_va)
+
+    # --- defect decodability (GT mask): mật độ defect per-probe + presence per-patch
+    defect = {}
+    if masks:
+        ydef_tr, cov_tr = defect_density_targets(ds, tr_eff, masks)
+        ydef_va, cov_va = defect_density_targets(ds, va_eff, masks)
+        covered = np.concatenate([cov_tr, cov_va])
+        if covered.sum() > 10 and ydef_tr.sum() + ydef_va.sum() > 0:
+            ydef = np.concatenate(
+                [ydef_tr.reshape(-1, 1), ydef_va.reshape(-1, 1)], axis=0)
+            d_r2 = ridge_r2(all_h, ydef, probe_tr, probe_va)[0]
+            # presence: patch có defect nếu bất kỳ probe nào density > 0
+            p_tr = (ydef_tr > 0).any(axis=1)
+            p_va = (ydef_va > 0).any(axis=1)
+            if p_tr.sum() > 0 and p_va.sum() > 0 and len(np.unique(p_tr)) > 1:
+                mu, sd = z_tr.mean(0), z_tr.std(0) + 1e-8
+                clf = LogisticRegression(max_iter=2000).fit(
+                    (z_tr - mu) / sd, p_tr.astype(int))
+                defect["density_r2"] = round(float(d_r2), 4)
+                defect["presence"] = {
+                    "train_acc": float(clf.score((z_tr - mu) / sd, p_tr.astype(int))),
+                    "val_acc": float(clf.score((z_va - mu) / sd, p_va.astype(int))),
+                    "chance": float(max(p_tr.mean(), 1 - p_tr.mean())),
+                    "frac_val_positive": float(p_va.mean()),
+                }
+            else:
+                defect["density_r2"] = round(float(d_r2), 4)
+                defect["presence"] = "degenerate (quá ít patch có defect)"
+        defect["mask_coverage"] = {
+            "train": float(cov_tr.mean()), "val": float(cov_va.mean())}
 
     # --- condition decodability trên patch-mean
     cond = {}
@@ -213,6 +309,7 @@ def evaluate(model, cfg, ds, fold, args, device) -> dict:
         "n_cross_pairs": n_pairs,
         "physical_decodability_r2": dict(zip(PHYSICAL_NAMES, [round(v, 4) for v in phys_r2])),
         "physical_decodability_r2_mean": round(float(np.mean(phys_r2)), 4),
+        "defect_decodability": defect,
         "condition_decodability": cond,
         "effective_rank_patch_mean": round(eff_rank, 2),
         "latent_std_within_patch": round(within, 4),
@@ -243,17 +340,21 @@ def main(argv=None) -> int:
         num_partitions=1, star_radii=tuple(cfg.star_radii), seed=args.seed,
         allowed_file_pairs=None)
 
+    masks = load_defect_masks(REPO)
+    if masks:
+        print(f"[eval] defect masks: {sorted(masks)}", flush=True)
+
     results = {"ckpt": args.ckpt, "fold": args.fold, "seed": args.seed}
     model = CrossConditionJEPA(cfg)
     model.load_state_dict(ckpt["model_state"])
     model.to(device)
-    results["trained"] = evaluate(model, cfg, ds, fold, args, device)
+    results["trained"] = evaluate(model, cfg, ds, fold, args, device, masks)
     print(json.dumps(results["trained"], indent=2, ensure_ascii=False), flush=True)
 
     if args.rnd:
         torch.manual_seed(args.seed)
         rnd_model = CrossConditionJEPA(cfg).to(device)
-        results["rnd"] = evaluate(rnd_model, cfg, ds, fold, args, device)
+        results["rnd"] = evaluate(rnd_model, cfg, ds, fold, args, device, masks)
         print(json.dumps(results["rnd"], indent=2, ensure_ascii=False), flush=True)
 
     out_dir = args.out_dir or os.path.join(

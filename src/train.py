@@ -61,6 +61,10 @@ def parse_args(argv=None):
                    help="họ cặp được phép, cách nhau bởi dấu phẩy (mặc định tất cả)")
     p.add_argument("--num-workers", type=int, default=0,
                    help="DataLoader workers cho data loading (Colab nên 4)")
+    p.add_argument("--pred-loss-type", default="normalized_l1",
+                   choices=["normalized_l1", "l1"],
+                   help="normalized_l1 = z-score từng probe (bất biến scale); "
+                        "l1 = L1 thô trên latent (giữ gradient biên độ)")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--data-dir", default="data")
     return p.parse_args(argv)
@@ -77,6 +81,7 @@ def build_config(args) -> CrossConditionConfig:
         samples_per_epoch=args.samples_per_epoch,
         use_ema_target=not args.no_ema,
         use_vicreg=not args.no_vicreg,
+        pred_loss_type=args.pred_loss_type,
     )
 
 
@@ -125,6 +130,7 @@ def main(argv=None) -> int:
             ("partitions", args.num_partitions),
             ("samples/epoch", args.samples_per_epoch or "auto (total/partitions)"),
             ("ema", config.use_ema_target), ("vicreg", config.use_vicreg),
+            ("pred_loss", config.pred_loss_type),
             ("device", args.device), ("seed", args.seed),
             ("data_dir", args.data_dir),
             ("resume", args.resume or "-"),
@@ -146,6 +152,8 @@ def main(argv=None) -> int:
     trainer = RebuildTrainer(model, config, device=device)
 
     suffix = "ema" if config.use_ema_target else "stopgrad"
+    if config.pred_loss_type != "normalized_l1":
+        suffix += f"_{config.pred_loss_type}"
     if not config.use_vicreg:
         suffix += "_novicreg"
     if args.fold >= 0:

@@ -329,3 +329,66 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   Kết luận tạm: VICReg mới chữa collapse nhưng objective hiện tại có thể
   đang xoá đúng kênh vật lý; cần target defect-aware (GT mask) trước khi
   phán "objective hỏng" theo cổng 6.5.
+- 2026-12-17: **root-cause thoái hoá biểu diễn theo epoch (ablation S-only).**
+  Colab `rebuild_fold0_long` (all-family 170 cặp, 100 epoch): pred_loss min
+  0.266 @ep2 → 0.339 @ep100; eval ep100 phys R² mean −9.14, rank 2.48,
+  liftoff val 0.00. Ablation local `ablate_s30` (chỉ S, 84 cặp, 30 epoch,
+  cùng seed/fold/lr) cho thấy **cùng quỹ đạo thoái hoá** → loại trừ giả
+  thuyết "cặp C/M đầu độc objective":
+  - phys R² mean: −1.61 (ep5) → −3.23 (ep15) → −6.77 (ep30);
+    effective rank 2.72 → 2.23; held-out pred_loss ~0.51-0.56 phẳng.
+  - Phân rã phys R²: `log_amp_rel_bg` ≈ 0.00 và `log_resid_energy` ≈ 0.00
+    ở MỌI epoch — **chưa từng được encode transferable**; toàn bộ suy giảm
+    đến từ `log_peak_rel_bg` (−4.8 → −9.7 → −20.3, anti-transfer ngày càng
+    sâu). Tức không phải "mất dần thông tin có sẵn" mà là objective chưa
+    bao giờ tạo kênh vật lý transferable, rồi chuyên biệt hoá nó theo
+    specimen/pair.
+  - liftoff: train_acc ~0.98 / val_acc 0.24→0.04→0.18 — memorization qua
+    danh tính file (14 file train), không phải feature transferable.
+  - sensor/waveform val_acc = 1.0 cả hai → decode được nhờ cấu trúc scan,
+    không liên quan training.
+  Cơ chế (từ `cross_condition_jepa.py`): `normalized_probe_l1` z-score từng
+  probe theo feature-dim → loss bất biến scale/mean → **không có gradient
+  nào ép giữ biên độ/vật lý**; thành phần dự đoán được ổn định duy nhất
+  qua các condition là specimen × vị trí probe → encoder nén latent về
+  code low-rank (rank ~2.2/64) đúng hai biến đó; VICReg chỉ ràng buộc
+  phương sai GIỮA probe, không ràng rank/information theo feature-dim.
+  Khi latent co rank, std theo feature-dim nhỏ → z-score khuếch đại nhiễu
+  → train pred_loss tăng sau ep2 (hình chữ U) dù alignment thật không xấu
+  đi (held-out phẳng ~0.5). Kết luận: thoái hoá là **tính chất của
+  objective + giới hạn dữ liệu (14 file/2 specimen)**, không phải bug
+  training; early-stop không cứu được vì amp/resid ≈ 0 ngay từ ep5.
+  Hướng thử tiếp theo: `pred_loss_type="l1"` (config đã có, chưa expose
+  CLI) — L1 thô giữ gradient biên độ; hoặc auxiliary decode loss tới
+  physical/defect target; hoặc chấp nhận invariant-condition đúng mục
+  tiêu và đổi eval target sang defect-aware (GT mask).
+  Drivers: `experiments/rebuild/runs/ablate_s30/`, eval JSON
+  `experiments/rebuild/eval/s30_ep{005,015,030}/latent_diag.json`.
+- 2026-12-17: **ablation `pred_loss_type=l1` + defect-aware eval — thu hẹp
+  root cause.** (a) `src.train` expose `--pred-loss-type {normalized_l1,l1}`
+  (config đã có sẵn); run `ablate_s30_l1` (S-only, 30ep, cùng seed):
+  pred_loss **giảm đơn điệu** 0.569→0.432 rồi phẳng (không còn hình chữ U
+  như normalized_l1: 0.42→0.47); eval ep5/15/30: phys R² −0.93/−2.82/−4.59
+  (vs −1.61/−3.23/−6.77), rank 3.14/3.16/3.02 (vs 2.72/2.34/2.23),
+  held-out pred_loss 0.40-0.52 (vs 0.51-0.56) → **z-score normalization
+  là một phần nguyên nhân** (giảm ~30-40% thoái hoá) nhưng không phải gốc:
+  amp/resid vẫn ≈0 ở mọi epoch. (b) `eval_latent.py` thêm defect-aware
+  targets từ GT mask (`data/ground_truth/*/[a-z]*_gt_mask.npy`, 270x270
+  khớp scan): mật độ defect per-probe (cửa sổ 7x7, integral image) +
+  presence per-patch. Kết quả `s30l1_ep030_defect`: trained density_r2
+  −0.01, presence val 0.60; **RND density_r2 +0.01, presence val 0.58**.
+  Sanity upper-bound: ridge/MLP trực tiếp trên **patch thô** cũng không
+  decode được (density R² −0.07; MLP presence val 0.79 ≈ baseline
+  all-negative 0.79) → **thông tin defect không decode được từ biểu diễn
+  25-probe đơn-pixel ở bất kỳ dạng nào** (kể cả phi tuyến, kể cả input
+  thô). Suy ra: model không "huỷ" defect info — nó không tồn tại trong
+  patch representation (defect signature cần context không gian lớn hơn
+  hoặc xử lý khác; đồng thời latent không nhận toạ độ tuyệt đối nên
+  presence theo vị trí cố định vốn không thể suy ra nếu trace không chứa
+  signature). Hệ quả: (i) eval physical generic đo đúng thứ biểu diễn có;
+  (ii) auxiliary decode loss (hướng 2) **không được biện minh** cho defect
+  targets vì input không chứa thông tin đó; (iii) muốn eval defect phải
+  đổi input representation (context lớn hơn / feature khác), không phải
+  đổi objective. Drivers: `experiments/rebuild/runs/ablate_s30_l1/`,
+  `experiments/rebuild/eval/{s30l1_ep005,s30l1_ep015,s30l1_ep030,
+  s30l1_ep030_defect}/`.
