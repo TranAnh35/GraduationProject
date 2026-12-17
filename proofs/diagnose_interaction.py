@@ -25,7 +25,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
-from src.data.preprocessing import load_canonical_cscan_from_tdms  # noqa: E402
+from src.data.preprocessing import preprocess_file  # noqa: E402
 
 SENSORS = ["Hall_Air_Core", "Hall_Pot_Core", "TMR"]
 SPECIMENS = ["Corrosion", "Rivet_v1", "Rivet_v2"]
@@ -56,7 +56,7 @@ def main():
     rows = []
     for k, f in enumerate(files):
         sensor, specimen, waveform, liftoff = meta_of(f)
-        cs = load_canonical_cscan_from_tdms(str(f))
+        cs = preprocess_file(str(f))
         mask = np.load(MASKS[specimen])
         d_idx = np.argwhere(mask == 1)
         b_idx = np.argwhere(mask == 0)

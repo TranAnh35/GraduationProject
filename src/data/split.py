@@ -11,16 +11,11 @@ Các protocol cũ (`cross_specimen`/`cross_condition` dạng train/val/test
 riêng, shift files) đã bị xoá cùng các driver sinh ra chúng.
 """
 
-import hashlib
 import itertools
 from collections import OrderedDict
-from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
-# Gốc repo: src/data/split.py -> parents[2]. Dùng cho fingerprint ổn định.
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-
-# Thứ tự trục cố định: dùng cho tên nhóm, fingerprint và bảng báo cáo.
+# Thứ tự trục cố định: dùng cho tên nhóm và bảng báo cáo.
 AXIS_ORDER: Tuple[str, ...] = ("sensor", "waveform", "liftoff", "specimen")
 
 # Toàn bộ mức của factorial 81 = 3 × 3 × 3 × 3. Pin tường minh để lỗi metadata
@@ -90,31 +85,12 @@ def extract_file_metadata(file_path: str) -> Dict[str, str]:
     }
 
 
-def _normalise_path(path: str) -> str:
-    """Đường dẫn tương đối repo, dạng POSIX; fingerprint không phụ thuộc chỗ checkout."""
-    candidate = Path(path)
-    try:
-        candidate = candidate.resolve().relative_to(_REPO_ROOT)
-    except (ValueError, OSError):
-        pass
-    return candidate.as_posix()
-
-
-def _path_fingerprint(paths: Sequence[str]) -> str:
-    """sha256 trên danh sách đường dẫn đã chuẩn hoá; phát hiện membership drift."""
-    digest = hashlib.sha256()
-    for path in sorted(_normalise_path(p) for p in paths):
-        digest.update(path.encode("utf-8"))
-        digest.update(b"\n")
-    return digest.hexdigest()
-
-
 def split_by_k(file_list: Sequence[str]) -> Dict[str, object]:
     """Chia 81 file thành `source_pool` (16) và test theo số trục lệch k (32/24/8/1).
 
     Kiểm tra cứng: đủ 4 trường metadata thuộc `AXIS_LEVELS`, tập ô quan sát
     được == tích Đề-các 3×3×3×3, số file theo k khớp `EXPECTED_COUNTS_BY_K`.
-    Trả dict JSON-friendly; `fingerprint` là sha256 của toàn bộ membership.
+    Trả dict JSON-friendly; membership đầy đủ nằm trong `source_pool` + `test`.
     """
     if not file_list:
         raise ValueError("file_list rỗng")
@@ -190,7 +166,6 @@ def split_by_k(file_list: Sequence[str]) -> Dict[str, object]:
             specimen: sorted(fps) for specimen, fps in sorted(test_by_specimen.items())
         },
         "counts": counts,
-        "fingerprint": _path_fingerprint(list(file_list)),
     }
 
 
@@ -228,7 +203,6 @@ def leave_one_cell_out(source_pool: Sequence[str]) -> List[Dict[str, object]]:
                 "val_cell": dict(zip(("sensor", "waveform", "liftoff"), cell)),
                 "train": train,
                 "val": val,
-                "val_fingerprint": _path_fingerprint(val),
             }
         )
     return folds

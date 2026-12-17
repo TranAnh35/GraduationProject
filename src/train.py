@@ -123,7 +123,7 @@ def main(argv=None) -> int:
     manifest = {
         "run_path": "restart:src/train.py",
         "config": vars(config),
-        "split_fingerprint": split["fingerprint"],
+        "source_pool": split["source_pool"],
         "train_files": train_files,
         "val_files": val_files,
         "n_s_pairs": len(allowed),

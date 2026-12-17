@@ -263,3 +263,24 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   (227 định lý, build xanh). `src/` còn 20 module ≈ 2.4k dòng; khi quay lại
   thực nghiệm phải viết lại estimator + driver chấm từ đầu (spec ở
   DESIGN.md mục 6).
+- 2026-12-17: **rà soát data/tokenizer + đơn giản hoá preprocessing (quyết định
+  người dùng).** Trình bày đầy đủ pipeline trong hội thoại; người dùng duyệt:
+  (a) rút `CanonicalCoordinateTransformer` (4 chiến lược match + identity
+  fallback + `audit_coverage` + sha256 CSV) về dict-transform với match
+  basename→timestamp — xác minh trên data thật: 80/81 file khớp, file duy nhất
+  không khớp là Rivet_v2/Chirp/z3 ngoài source_pool (fail-closed đúng thiết kế);
+  (b) bỏ `fingerprint` sha256 khỏi `split_by_k`/`leave_one_cell_out`, manifest
+  ghi `source_pool`/`train_files`/`val_files`; (c) thêm `preprocess_file` làm
+  contract public duy nhất TDMS→[270,270,128] cho train/val/test/infer —
+  `PairedPECTDataset`, `proofs/measure_premises.py`,
+  `proofs/diagnose_interaction.py` đều đi qua nó; PROTOCOL.md thêm mục 1.0.
+  Giữ nguyên: `split_by_k` đầy đủ (chờ evaluation), LOCO fold cố định (không
+  fold-per-epoch — val metric phải so sánh được), 3 họ pair S/C/M trong code
+  (train vẫn chỉ S), `pos_mlp`. **Đo thử VICReg** (`src.train --samples-per-epoch
+  8192 --epochs 4 --max-steps-per-epoch 40`, manifest
+  `experiments/rebuild/runs/vicreg_probe/`): `vicreg_loss` ≈ 0.49 gần như
+  phẳng suốt 4 epoch trong khi `pred_loss` giảm 0.754→0.306 — tức VICReg đã
+  vượt pred_loss về magnitude ngay từ epoch 2 và `var_loss` ≈ 0.98 bão hoà
+  (hinge `gamma=1.0` không đạt), `cov_loss` ≈ 0. Smoke 160 step chưa kết
+  luận được nhưng ủng hộ lo ngại VICReg áp đảo — quyết định trọng số/tắt VICReg
+  để sau khi có run dài hơn.

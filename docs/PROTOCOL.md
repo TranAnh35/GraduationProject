@@ -11,6 +11,30 @@ Cách dữ liệu được chia và thứ tự các gate thực nghiệm. Quyế
 bởi `extract_file_metadata` (`src/data/split.py`); inventory phải đủ đúng factorial
 81 ô — `split_by_k` fail cứng khi thiếu/trùng ô hoặc metadata không parse được.
 
+### 1.0 Preprocessing canonical (`preprocess_file`, `src/data/preprocessing.py`)
+
+Mọi caller — dataset train, đo premise, inference/downstream sau này — đi qua
+**một hàm duy nhất** `preprocess_file(file_path) -> [270, 270, 128] float32`.
+Pipeline theo đúng thứ tự code chạy:
+
+1. `read_tdms_1d_waveforms`: đọc group `Waveform`, reshape `[N, samples]`,
+   decimate chỉ số về 500 nếu cần, đảo ngược hàng lẻ của raster 2 chiều
+   (`raster_correction=True`).
+2. `linear_time_resample` nội suy tuyến tính 500 → 128 mẫu.
+3. `apply_lowpass_filter`: Butterworth zero-phase `filtfilt`, order 4,
+   cutoff 2500 Hz, fs = 25600 Hz.
+4. `normalize_global_peak`: chia cả C-scan cho `max|x| + 1e-8` (một hằng số
+   duy nhất — nhánh chuẩn hoá duy nhất còn lại).
+5. Reshape `[300, 300, 128]` rồi `transform_cscan`: rotate 90°k, flip_lr,
+   flip_ud, crop viền theo `data/ground_truth/raw_tdms_rotate_crop.csv`
+   (crop mặc định 15px từ dòng `__global__`).
+
+Transform được tra bằng **basename**, fallback **timestamp `YYYYMMDD_HHMMSS`**
+(10 file Hall_Pot_Core có tên lệch nhẹ so với key CSV, vd `z1_` vs `z1mm_`).
+Không khớp → `ValueError` (fail-closed). Trên source_pool 16 file: 12 basename
++ 4 timestamp. `load_transform_table`/`get_transform_table` parse CSV một lần;
+`PairedPECTDataset` truyền `transform_table` dùng chung cho 16 file.
+
 ### 1.1 Split (`split_by_k`)
 
 - **source_pool**: 16 file = mức base của mỗi trục
@@ -26,7 +50,8 @@ bởi `extract_file_metadata` (`src/data/split.py`); inventory phải đủ đú
 | 4 | 1 | 1 | 1 | `Rivet_v2 + TMR + Chirp + z2` |
 
 Báo cáo dạng bảng theo k. k=4 chỉ 1 file nên là giai thoại, không phải headline.
-Kết quả có `fingerprint` sha256 trên membership — dùng để phát hiện drift.
+Membership đầy đủ của split nằm trong `source_pool` + `test` (đã sorted);
+manifest train ghi lại `source_pool`/`train_files`/`val_files` để phát hiện drift.
 
 ### 1.2 Pair (`build_pairs`, `src/data/pairs.py`)
 

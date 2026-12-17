@@ -9,7 +9,7 @@ Các test pin trên cây 81-file giả lập đúng naming convention
   test        : 65 file chia k=1..4 -> 32/24/8/1
   LOCO        : 8 fold × (14 train / 2 val) trên source_pool
 
-Cùng pin: fingerprint ổn định dưới đổi thứ tự file, fail cứng khi inventory
+Cùng pin: membership ổn định dưới đổi thứ tự file, fail cứng khi inventory
 thiếu/trùng ô factorial hoặc metadata không parse được.
 """
 
@@ -111,11 +111,11 @@ class TestSplitByK(unittest.TestCase):
         for axis in ("sensor", "waveform", "liftoff", "specimen"):
             self.assertNotIn(meta[axis], self.split["base_levels"][axis])
 
-    def test_fingerprint_stable_under_reordering(self):
+    def test_membership_stable_under_reordering(self):
         a = split_by_k(self.files)
         b = split_by_k(list(reversed(self.files)))
-        self.assertEqual(a["fingerprint"], b["fingerprint"])
         self.assertEqual(a["source_pool"], b["source_pool"])
+        self.assertEqual(a["test"], b["test"])
 
     def test_rejects_missing_cell(self):
         with self.assertRaises(ValueError):

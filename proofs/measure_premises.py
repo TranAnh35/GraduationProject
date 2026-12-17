@@ -170,7 +170,7 @@ def main():
     }
 
     # ---- defect residual size on canonical scans (subset)
-    from src.data.preprocessing import load_canonical_cscan_from_tdms
+    from src.data.preprocessing import preprocess_file
 
     masks = {
         "Corrosion": REPO / "data/ground_truth/corrosion/corrosion_gt_mask.npy",
@@ -183,7 +183,7 @@ def main():
         sensor, specimen, waveform, liftoff = meta_of(f)
         if sensor != "Hall_Air_Core" or liftoff != "z1":
             continue
-        cs = load_canonical_cscan_from_tdms(str(f))
+        cs = preprocess_file(str(f))
         mask = np.load(masks[specimen])
         d_idx = np.argwhere(mask == 1)
         b_idx = np.argwhere(mask == 0)
@@ -248,12 +248,27 @@ def main():
     # ---- P10: registration coverage + corner defect-free check (proxy; correctness
     # of the rotation/flip/crop values themselves still needs a visual/CAD overlay audit)
     try:
-        from src.data.preprocessing import CanonicalCoordinateTransformer
-        transformer = CanonicalCoordinateTransformer(
+        from src.data.preprocessing import get_transform_table, match_transform
+        table = get_transform_table(
             csv_path=str(REPO / "data" / "ground_truth" / "raw_tdms_rotate_crop.csv"))
-        cov = transformer.audit_coverage([str(f) for f in files])
+        records = {}
+        n_matched = 0
+        for f in files:
+            try:
+                t = match_transform(str(f), table)
+                records[str(f)] = {
+                    "rotation_deg": t["rotation_deg"],
+                    "flip_lr": t["flip_lr"],
+                    "flip_ud": t["flip_ud"],
+                    "crop": [t["crop_top"], t["crop_bottom"], t["crop_left"], t["crop_right"]],
+                    "match_strategy": t["match_strategy"],
+                    "source_key": t["source_key"],
+                }
+                n_matched += 1
+            except ValueError:
+                pass
         strategies = {}
-        for rec in cov["records"].values():
+        for rec in records.values():
             strategies[rec["match_strategy"]] = strategies.get(rec["match_strategy"], 0) + 1
         corner_frac = {}
         for sp in SPECIMENS:
@@ -261,8 +276,8 @@ def main():
             blocks = [mask[:5, :5], mask[:5, -5:], mask[-5:, :5], mask[-5:, -5:]]
             corner_frac[sp] = float(np.mean([float((b == 1).mean()) for b in blocks]))
         out["registration_p10"] = {
-            "n_files_audited": cov["total_files"],
-            "n_matched": cov["matched_files"],
+            "n_files_audited": len(files),
+            "n_matched": n_matched,
             "match_strategies": strategies,
             "corner5x5_defect_pixel_fraction": corner_frac,
             "note": "coverage + corner check only; per-file rotation/flip correctness is NOT verified by this",

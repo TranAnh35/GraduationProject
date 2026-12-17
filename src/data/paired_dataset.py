@@ -19,7 +19,7 @@ import torch
 from torch.utils.data import Dataset
 from tqdm import tqdm
 
-from .preprocessing import load_canonical_cscan_from_tdms
+from .preprocessing import get_transform_table, preprocess_file
 from .split import extract_file_metadata
 from .topologies import get_spatial_topology_offsets
 
@@ -56,15 +56,15 @@ class PairedPECTDataset(Dataset):
         self.pad = max(grid_size // 2, self.max_off)
 
         print(f"\n[Loading & Standardizing {len(file_paths)} C-scans into RAM...]")
+        transform_table = get_transform_table(transform_csv)
         self.scans_by_specimen: Dict[str, List[Dict]] = {}
         loaded = []
         for fpath in tqdm(self.file_paths, desc="Loading canonical C-scans"):
             meta = extract_file_metadata(fpath)
-            cscan = load_canonical_cscan_from_tdms(
-                file_path=fpath,
+            cscan = preprocess_file(
+                fpath,
                 temporal_samples=temporal_samples,
-                apply_transforms=True,
-                transform_csv=transform_csv,
+                transform_table=transform_table,
             )
             sY, sX, C = cscan.shape
             padded = np.pad(cscan, ((self.pad, self.pad), (self.pad, self.pad), (0, 0)), mode="edge")
