@@ -471,3 +471,21 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   tin hieu tho sig_log_resid_energy_max AP=0.506/AUC=0.709. Ket luan
   Task A: KHONG cau hinh nao cho defect anomaly signal trong latent —
   nut that la input representation 25-probe, khong phai loss/objective.
+- 2026-12-17: **eval_downstream.py — downstream probe suite (linear
+  probing) dao nguoc ket luan Task A.** Protocol: encoder freeze, probe
+  Ridge/LogReg/KNN train tren latent file train fold, cham file val
+  (unseen condition combo); feature sets latent/rnd/raw cung budget;
+  label tu GT mask (per-probe density, patch presence, condition clf).
+  fold0 ep30, 512 patch/file: **defect_patch_presence logreg —
+  all30auxr05 AP=0.623/AUC=0.765 (KNN 0.566/0.737), s30auxr05
+  0.539/0.674, all30 0.355/0.571, s30l1 0.385/0.592, rnd 0.281/0.542,
+  raw 0.264/0.544** (prevalence 0.253). defect_probe_clf (prevalence
+  0.048): all30auxr05 AP=0.198/AUC=0.760 vs no-aux ~0.055/0.54,
+  rnd 0.277/0.784. Ket luan then chot: **aux_decode_weight=0.5 la
+  thanh phan BAT BUOC cho defect signal** — khong aux thi latent mat
+defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
+  proxy metric ma tao ra bieu dien dung cho downstream. **To hop
+  all-family + aux la tot nhat** — dung du doan tu test protocol
+  (can invariance specimen + preservation vat ly). Gioi han: val la
+  unseen COMBO cua muc da thay, test that con kho hon (TMR/Chirp/z2/
+  Mixed); per-probe localization van yeu (RND ngang trained).
