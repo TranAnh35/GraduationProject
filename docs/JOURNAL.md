@@ -461,3 +461,13 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   khong phai interference fixable bang weighting. Hau qua: huong anomaly
   detection can input representation khac (context khong gian lon hon
   hoac C-scan image), khong phai them loss.
+- 2026-12-17: **all-family baseline all30 (S,C,M aux=0) hoan tat + Task A
+  xac nhan tren moi cau hinh.** all30 ep30: pred_loss 0.329, heldout
+  pred_loss 0.578, retrieval 61.5, liftoff val 0.0, amp resid R2 -0.003,
+  resid_energy resid 0.080, rank 3.26 — sach, khong grad=inf (khac auxr05
+  co spike). Task A anomaly eval (eval_anomaly.py, fold0): pred_err AP
+  ~0.24 = chance tren CA 4 cau hinh (all30, all30auxr05, s30l1,
+  s30auxr05) va RND; aux khong thay doi ket luan. Score tot nhat van la
+  tin hieu tho sig_log_resid_energy_max AP=0.506/AUC=0.709. Ket luan
+  Task A: KHONG cau hinh nao cho defect anomaly signal trong latent —
+  nut that la input representation 25-probe, khong phai loss/objective.
