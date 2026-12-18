@@ -441,3 +441,23 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   Drivers: `experiments/rebuild/runs/ablate_s30_auxr{01,025,10}/`,
   `ablate_all30_auxr05/`; eval `experiments/rebuild/eval/
   s30auxr{01,025,10}_ep030/`, `all30auxr05_ep030/`.
+- 2026-12-17: **Task A eval (anomaly detection) + gradient conflict — ket
+  luan quan trong.** Driver moi `experiments/drivers/eval_anomaly.py`:
+  anomaly score = per-patch prediction residual ||H_pred_b - H_tgt_b||
+  (mean/max tren 9 target probe) + latent_gap ||z_a - z_b|| + baseline
+  tin hieu tho (3 dai luong vat ly mean/max), cham AP/AUC vs GT mask
+  tren 28 cap crossing train<->val (fold0, ~31k patch, 2 mask rounds,
+  coord_stride=4). Ket qua fold0 ep30: **pred_err AP=0.240 ~ dung bang
+  frac_pos=0.240 (chance), latent_gap ~chance, ca RND cung chance** —
+  cho ca s30l1 (S-only) lan s30auxr05 (S+aux0.5). Score tot nhat la
+  `sig_log_resid_energy_max` AP=0.506/AUC=0.709 — thong ke tin hieu THO,
+  khong qua model. Ket luan: latent JEPA hien tai KHONG chua tin hieu
+  defect anomaly — nhat quan voi phat hien truoc (defect khong decode
+  duoc tu 25 probe ke ca phi tuyen). Aux loss cung khong cuu duoc
+  Task A. Driver `experiments/drivers/grad_conflict.py`: cosine giua
+  grad aux va grad (pred+vicreg) tren encoder params ~ +0.007 (S-only)
+  / +0.045 (all-family) — **gradient gan truc giao, KHONG xung dot
+  toi uu** -> suy giam pred_loss do aux la danh doi thong tin/capacity,
+  khong phai interference fixable bang weighting. Hau qua: huong anomaly
+  detection can input representation khac (context khong gian lon hon
+  hoac C-scan image), khong phai them loss.
