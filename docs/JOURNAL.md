@@ -422,3 +422,22 @@ và `proofs/`. File này chỉ ghi lịch sử; quyết định còn sống ở
   Drivers: `experiments/rebuild/runs/ablate_s30_{aux01,auxr05}/`,
   eval `experiments/rebuild/eval/s30aux{01,r05}_ep030/`,
   `s30auxr05_ep015/`.
+- 2026-12-17: **weight sweep aux residual + kiem chung all-family.** Sweep
+  S-only 30ep ep30 (eval_latent resid metrics): weight 0.1/0.25/0.5/1.0 ->
+  amp resid R2 0.109/0.519/0.798/0.506; peak resid 0.044/0.120/0.182/0.217;
+  resid_energy 0.078/0.099/0.111/0.375; heldout pred_loss
+  0.610/0.585/0.549/0.571; retrieval 73.1/65.4/73.1/69.2; liftoff val
+  0.25/0.00/0.375/0.285. **Weight 0.5 la diem ngot** cho amp resid;
+  weight 1.0 bat dau bat on (grad=inf ep30). heldout pred_loss moi aux
+  weight ~0.55-0.61 vs 0.405 baseline -> danh doi co dinh.
+  All-family (S,C,M 170 cap) aux 0.5 30ep: amp resid CHI CON 0.133
+  (vs 0.798 S-only) nhung resid_energy 0.474 (tot nhat), liftoff val
+  0.422, retrieval 69.2, rank 5.40, heldout pred_loss 0.751 (xau nhat);
+  co grad=inf ep17/ep30 + ema_drift spike ~ep15. Ket luan: aux residual
+  co ich ro tren S-only nhung benefit giam manh khi them cap xuyen
+  specimen — objective bat bien-specimen danh doi voi giu physical
+  pattern theo specimen. Day la trade-off can quyet dinh o muc tieu
+  nghien cuu: invariance manh hon (C/M) hay preservation manh hon (aux).
+  Drivers: `experiments/rebuild/runs/ablate_s30_auxr{01,025,10}/`,
+  `ablate_all30_auxr05/`; eval `experiments/rebuild/eval/
+  s30auxr{01,025,10}_ep030/`, `all30auxr05_ep030/`.
