@@ -489,3 +489,19 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   (can invariance specimen + preservation vat ly). Gioi han: val la
   unseen COMBO cua muc da thay, test that con kho hon (TMR/Chirp/z2/
   Mixed); per-probe localization van yeu (RND ngang trained).
+- 2026-12-19: **8-fold LOCO eval_downstream (all30auxr05, aux=0.5) —
+  ket qua that te hon fold-0 nhieu.** Train 7 checkpoint fold 1-7
+  (runs/fold{k}_all30auxr05, 30ep moi fold) + eval downstream moi fold.
+  defect_patch_presence logreg AUC: fold0 0.765, f1 0.701, f2 0.446,
+  f3 0.556, f4 0.757, f5 0.799, f6 0.462, f7 0.523 -> mean 0.626±0.135,
+  AP mean 0.447±0.192 (prevalence 0.253 moi fold). **Phan tich theo
+  val cell: waveform la nhan to chi phoi** — val Gaussian (f0,f1,f4,f5)
+  AUC 0.70-0.80; val Square (f2,f3,f6,f7) AUC 0.45-0.56 ~ chance.
+  Sensor/liftoff gan nhu khong anh huong. Per-probe clf cung sup theo
+  fold: Square-val co fold RND > trained (f2: 0.728 vs 0.516) -> training
+  LOAI bo defect-correlated info ma random projection giu duoc. Raw
+  signal ~chance moi fold -> Square scan co the von yeu defect signature
+  trong 25-probe, hoac model that bai transfer waveform. Hau qua cho
+  test that: Chirp la waveform LEVEL chua thay — fold Square la canh bao
+  waveform la truc yeu nhat cua defect detection. Can chan doan: defect
+  signal co trong Square scan khong (raw-based, khong qua model).
