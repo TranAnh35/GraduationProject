@@ -520,3 +520,15 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   boundary la SNR theo o (specimen x sensor x waveform), khong phai
   objective. Code: config.aux_channel_weights + CLI
   --aux-channel-weights; trainer resume drift-check them aux fields.
+- 2026-12-21: **auxresid [0.2,1,0.2] du 8 fold — cai thien nhat quan,
+  ap dung duoc.** Downstream patch-presence logreg AUC mean 0.626 ->
+  0.674 (+0.048; Gaussian-val 0.755->0.820, Square-val 0.497->0.528);
+  MLP mean 0.643 -> 0.642 (trung tinh). Fold0 latent metrics auxresid
+  vs auxr05: amp resid R2 0.225 vs 0.133, resid_energy 0.499 vs 0.474,
+  heldout_pred_loss 0.574 vs 0.751 (tot hon!), retrieval 76.9 vs 69.2,
+  liftoff 0.516 vs 0.422, rank 10.6 vs 5.4 — auxresid TOT HON gan nhu
+  moi metric ke ca pred_loss. Nhanh: grad=inf 2-4 lan/run (nhieu hon
+  auxr05) — mild instability can luu y khi train dai. Ket luan: channel
+  weights [0.2,1,0.2] la improvement hop le cho aux arm; khong cuu
+  duoc o Squre-val (boundary SNR du lieu dung nguyen). Ung vien config
+  cho final train 16 file: all-family + aux 0.5 + channel [0.2,1,0.2].
