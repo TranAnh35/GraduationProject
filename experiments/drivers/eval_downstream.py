@@ -36,6 +36,7 @@ import torch
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
 
 REPO = Path(__file__).resolve().parents[2]
@@ -125,7 +126,7 @@ def eval_binary(ytr, yva, Xtr, Xva, kind):
     sc = StandardScaler().fit(Xtr)
     Xtr_s, Xva_s = sc.transform(Xtr), sc.transform(Xva)
     out = {}
-    if kind in ("logreg", "both"):
+    if kind in ("logreg", "both", "all"):
         if len(np.unique(ytr)) >= 2:
             clf = LogisticRegression(max_iter=1000).fit(Xtr_s, ytr)
             pv = clf.predict_proba(Xva_s)[:, 1] if len(clf.classes_) > 1 else clf.predict(Xva_s)
@@ -135,10 +136,20 @@ def eval_binary(ytr, yva, Xtr, Xva, kind):
                 "frac_pos": round(float(yva.mean()), 4),
                 "n_val": int(len(yva)),
             }
-    if kind in ("knn", "both"):
+    if kind in ("knn", "both", "all"):
         knn = KNeighborsClassifier(n_neighbors=10).fit(Xtr_s, ytr)
         pv = knn.predict_proba(Xva_s)[:, 1]
         out["knn"] = {
+            "ap": round(float(average_precision_score(yva, pv)), 4),
+            "auc": round(float(roc_auc_score(yva, pv)), 4),
+            "frac_pos": round(float(yva.mean()), 4),
+            "n_val": int(len(yva)),
+        }
+    if kind in ("mlp", "all"):
+        mlp = MLPClassifier(hidden_layer_sizes=(64,), max_iter=300,
+                            early_stopping=True, random_state=0).fit(Xtr_s, ytr)
+        pv = mlp.predict_proba(Xva_s)[:, 1]
+        out["mlp"] = {
             "ap": round(float(average_precision_score(yva, pv)), 4),
             "auc": round(float(roc_auc_score(yva, pv)), 4),
             "frac_pos": round(float(yva.mean()), 4),
@@ -178,7 +189,7 @@ def run_suite(feat_tr, feat_va, y_probe_tr, y_probe_va, y_patch_tr, y_patch_va,
     Xpt_tr, Xpt_va = feat_tr["patch"], feat_va["patch"]
     ypt_tr = (y_patch_tr.max(axis=1) > 0).astype(int)
     ypt_va = (y_patch_va.max(axis=1) > 0).astype(int)
-    res["defect_patch_presence"] = eval_binary(ypt_tr, ypt_va, Xpt_tr, Xpt_va, "both")
+    res["defect_patch_presence"] = eval_binary(ypt_tr, ypt_va, Xpt_tr, Xpt_va, "all")
 
     # condition classification (diagnostic)
     cond = {}

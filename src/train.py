@@ -68,6 +68,9 @@ def parse_args(argv=None):
     p.add_argument("--aux-decode-weight", type=float, default=0.0,
                    help="trọng số aux decode loss (latent -> 3 đại lượng vật lý "
                         "per-probe); 0 = tắt (canonical)")
+    p.add_argument("--aux-channel-weights", default="1,1,1",
+                   help="trọng số 3 kênh aux (amp,resid,peak) cách nhau bởi phẩy; "
+                        "vd '0.2,1,0.2' nhấn kênh defect-sensitive resid_energy")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--data-dir", default="data")
     return p.parse_args(argv)
@@ -86,6 +89,8 @@ def build_config(args) -> CrossConditionConfig:
         use_vicreg=not args.no_vicreg,
         pred_loss_type=args.pred_loss_type,
         aux_decode_weight=args.aux_decode_weight,
+        aux_channel_weights=tuple(
+            float(v) for v in args.aux_channel_weights.split(",")),
     )
 
 

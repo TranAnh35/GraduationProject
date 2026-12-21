@@ -54,6 +54,11 @@ class CrossConditionConfig:
     # 0.0 = tat (canonical). Ablation 2026-12-17: log_amp residual R2
     # trained 0.01 vs RND 0.53 -> kenh bi huy, aux loss duoc bien minh.
     aux_decode_weight: float = 0.0
+    # Trong so rieng tung kenh aux (log_amp_rel_bg, log_resid_energy,
+    # log_peak_rel_bg); mac dinh deu nhau. Dung de nhan kenh defect-
+    # sensitive (log_resid_energy) khi can — van self-supervised vi
+    # target tinh tu input, khong dung label.
+    aux_channel_weights: Tuple[float, float, float] = (1.0, 1.0, 1.0)
 
     # Huấn luyện
     epochs: int = 12
@@ -74,3 +79,5 @@ class CrossConditionConfig:
             raise ValueError(f"pred_loss_type={self.pred_loss_type!r} không hợp lệ; chọn normalized_l1|l1")
         if self.var_weight < 0 or self.cov_weight < 0 or self.aux_decode_weight < 0:
             raise ValueError("trọng số loss phụ không được âm")
+        if len(self.aux_channel_weights) != 3 or any(w < 0 for w in self.aux_channel_weights):
+            raise ValueError("aux_channel_weights phải có đúng 3 giá trị không âm")

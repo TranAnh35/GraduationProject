@@ -505,3 +505,18 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   test that: Chirp la waveform LEVEL chua thay — fold Square la canh bao
   waveform la truc yeu nhat cua defect detection. Can chan doan: defect
   signal co trong Square scan khong (raw-based, khong qua model).
+- 2026-12-21: **MLP downstream probe + aux channel weights — xac nhan
+  boundary vat ly.** eval_downstream them MLPClassifier(64) cho patch
+  presence: 8-fold all30auxr05 mean AUC logreg 0.626 / knn 0.568 /
+  mlp 0.643 — phi tuyen chi them chut it, Square-val van ~chance ->
+  probe capacity khong phai nut that. Thi nghiem (b): aux_channel_weights
+  [0.2,1,0.2] nhan kenh log_resid_energy (defect-sensitive), aux=0.5,
+  fold0+fold2 30ep. Ket qua downstream: **fold0 (Gaussian-val)
+  logreg AUC 0.824 vs 0.765 (+0.059), probe_clf 0.811 vs 0.760,
+  densR2 0.032 vs 0.019 — cai thien ro**; **fold2 (Square-val)
+  logreg 0.420/mlp 0.493 vs 0.446/0.454 — khong cuu duoc, tham chi te
+  hon nhe**. Ket luan: aux nhan kenh defect-sensitive giu tot hon tin
+  hieu DA CO, nhung khong the tao tin hieu khong ton tai trong input —
+  boundary la SNR theo o (specimen x sensor x waveform), khong phai
+  objective. Code: config.aux_channel_weights + CLI
+  --aux-channel-weights; trainer resume drift-check them aux fields.

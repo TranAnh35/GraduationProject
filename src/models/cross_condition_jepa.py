@@ -231,7 +231,14 @@ class CrossConditionJEPA(nn.Module):
                 phys = self._scan_centered(phys, scan_id)
             phys_ctx = phys[batch_arange, ctx_idx]            # [B,16,3]
             aux_pred = self.aux_head(H_ctx_a.float())         # [B,16,3]
-            aux_loss = F.smooth_l1_loss(aux_pred, phys_ctx)
+            # per-channel loss roi trong so hoa: kenh defect-sensitive
+            # (log_resid_energy, idx 1) co the duoc nhan qua
+            # config.aux_channel_weights ma khong doi head.
+            ch_loss = F.smooth_l1_loss(aux_pred, phys_ctx,
+                                      reduction="none").mean(dim=(0, 1))
+            w = torch.tensor(cfg.aux_channel_weights, device=device,
+                             dtype=ch_loss.dtype)
+            aux_loss = (ch_loss * w).sum() / w.sum().clamp_min(1e-8)
 
         total_loss = pred_loss + vicreg_loss + cfg.aux_decode_weight * aux_loss
         return {
