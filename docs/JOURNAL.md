@@ -532,3 +532,27 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   weights [0.2,1,0.2] la improvement hop le cho aux arm; khong cuu
   duoc o Squre-val (boundary SNR du lieu dung nguyen). Ung vien config
   cho final train 16 file: all-family + aux 0.5 + channel [0.2,1,0.2].
+- 2026-12-21: **Final train 16 file + zero-shot test 65 file — ket qua
+  that, co bat ngo quan trong.** Train `final_all16_auxresid` (fold -1,
+  224 cap S,C,M, aux 0.5 + channel [0.2,1,0.2], 30ep; pred_loss=0.545,
+  aux_loss=0.075, grad=inf vai lan — mild instability da biet). Driver
+  moi `experiments/drivers/eval_test.py`: probe LogReg/KNN/MLP train
+  tren latent 16 file pool (~8k patch, 512 patch/file), cham ZERO-SHOT
+  65 file test k-axis (33,280 patch); baseline rnd/raw cung budget;
+  nhan theo k-group, specimen, truc lech don. Ket qua defect patch
+  presence (prevalence 0.262): **latent MLP AUC=0.574, logreg 0.538,
+  KNN 0.564; rnd ~0.49-0.50; raw ~0.49-0.51 — raw CHANCE tren MOI
+  nhom.** Breakdown latent/mlp theo truc lech: k1|liftoff(z2) AUC=0.800,
+  k1|specimen(Rivet_v2) 0.738 — transfer TOT; k1|sensor(TMR) 0.545,
+  k1|waveform(Chirp) 0.484 ~ chance; moi combo chua waveform+sensor deu
+  ~0.5; k4 0.607. Doi chieu raw/mlp: liftoff 0.497, specimen 0.485 —
+  raw khong transfer gi ca. **Ket luan trung tam: JEPA latent dat
+  invariance dung muc tieu — defect info song sot xuyen liftoff/specimen
+  o muc raw khong song sot; waveform Chirp va sensor TMR pha huy defect
+  signature o muc khong the phuc hoi — gioi han vat ly cua du lieu,
+  khong phai objective.** Luu y trung thuc: (1) raw baseline la
+  patch-mean trace 128 kenh — feature don gian co y, khong phai upper
+  bound; (2) k1 group ~8 file/nhom, patch trong file tuong quan — AUC
+  co file-level variance chua uoc luong; (3) day la danh gia 1 lan tren
+  model final, khong co fold-variance phia test. JSON:
+  `experiments/rebuild/eval/final_all16_auxresid_test/test.json`.

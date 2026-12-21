@@ -37,17 +37,25 @@ song song.
 - Split duy nhất: `split_by_k` → 16 file pool + 65 test theo k=1..4;
   `leave_one_cell_out` → 8 fold val; pretrain mọi họ cặp S/C/M trong train
   fold (fold0: 170 cặp — D12, DESIGN.md).
-- Eval: **đã xoá toàn bộ** `src/evaluation/` + `src/data/background.py` +
-  `tests/test_metric_differential.py` (2026-12-17, quyết định của người dùng:
-  các đánh giá trước bị thiên kiến, không còn giá trị tham khảo). Khi quay lại
-  thực nghiệm phải viết lại estimator + driver chấm từ đầu; định nghĩa
-  baseline B1/B2/B3 và protocol 3 lớp giữ ở DESIGN.md mục 6 làm spec.
+- Eval: driver thực nghiệm ở `experiments/drivers/` (eval_latent,
+  eval_anomaly, eval_downstream, eval_test, grad_conflict) — suite probe
+  trên frozen latent + zero-shot test k-axis; `src/evaluation/` vẫn trống.
+  Protocol downstream: encoder freeze → probe LogReg/KNN/MLP train trên
+  latent file train, chấm val/test (JOURNAL 2026-12-19→21).
 
-**Kết luận nghiên cứu hiện tại:** JEPA training như đã thử **không chứng minh
-được giá trị so với encoder ngẫu nhiên** trên cả hai tokenizer (JOURNAL
-2026-12-16). Ba hướng mở chưa chốt: (A) sửa tokenizer rồi sàng objective,
-(B) bỏ latent training phát triển token+readout, (C) đặt lại giả định
-alignment tầng patch — chi tiết ở PROTOCOL.md mục 4.
+**Cấu hình ứng viên canonical (2026-12-21):** all-family pairs (S,C,M) +
+`pred_loss_type="l1"` + EMA + VICReg + `aux_decode_weight=0.5` +
+`aux_channel_weights=[0.2,1,0.2]` (nhấn kênh log_resid_energy). Cải tiến
++0.048 mean logreg AUC trên 8-fold LOCO so weights đều, không hại metric
+JEPA (JOURNAL).
+
+**Kết luận nghiên cứu hiện tại (zero-shot test 65 file, 2026-12-21):**
+defect patch presence — latent MLP AUC 0.574 tổng; **transfer tốt qua
+liftoff z2 (0.80) và specimen Rivet_v2 (0.74) nơi raw probe ~chance,
+nhưng chết trên waveform Chirp (0.48) và sensor TMR (~0.53)** → JEPA
+latent đạt invariance đúng mục tiêu ở các trục đo-điều, giới hạn còn
+lại là defect signature vật lý theo condition level (JOURNAL, eval
+`experiments/rebuild/eval/final_all16_auxresid_test/test.json`).
 
 **Bất biến số:** `src/configs/config.py` (grid_stride=4, star_radii=(2,4,7),
 25 probe, 9 target/16 context) là nguồn sự thật duy nhất; `tests/` pin các
