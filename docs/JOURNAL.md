@@ -556,3 +556,33 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   co file-level variance chua uoc luong; (3) day la danh gia 1 lan tren
   model final, khong co fold-variance phia test. JSON:
   `experiments/rebuild/eval/final_all16_auxresid_test/test.json`.
+- 2026-12-22: **Phan tich Chirp/TMR sau zero-shot test — boundary KHONG
+  phai vang tin hieu, ma la transfer condition-specific.** Ba lop do
+  tren cung patch set (256-512 patch/file, 81 file):
+  (1) `scratch/analyze_chirp_tmr.py`: raw_resid (resid_energy THO,
+  within-file AUC) tren test files — waveform means: Chirp 0.784,
+  Gaussian 0.759, Square 0.725; sensor: TMR 0.749 ~ Hall_Pot 0.801;
+  nhieu file Chirp/TMR raw_resid 0.87-0.98 (tmr_rivet_chirp 0.977).
+  -> defect signature TON TAI MANH trong tin hieu tho cua Chirp/TMR,
+  khong kem hon pool. Dong thoi lat_mlp tren cac file do 0.34-0.66 —
+  latent probe fail ke ca khi raw SNR cao nhat.
+  (2) `scratch/analyze_chirp_latent_channels.py`: ridge pool->
+  log_resid_energy tren per-probe latent — pred_resid AUC: Chirp 0.488,
+  Gaussian 0.605, Square 0.578, TMR 0.551 -> kenh aux KHONG transfer
+  sang level moi (ke ca khi train probe tren latent, khong phai aux
+  head truc tiep).
+  (3) `scratch/analyze_within_condition.py`: 2-fold CV TRONG dieu kien
+  (train tren nua file Chirp -> cham nua kia, latent patch-mean):
+  waveform=Chirp lat_lr 0.661 / lat_mlp 0.523 (rawtr ~0.50);
+  Gaussian 0.748-0.760; Square 0.626-0.676; sensor=TMR lat_lr 0.655;
+  specimen=Rivet_v2 0.689-0.693. -> **latent TREN input Chirp van
+  chua defect info** (AUC 0.66 > rawtr 0.50), nhung ma hoa theo cach
+  condition-specific ma probe pool-trained khong doc duoc.
+  Ket luan sua doi: boundary khong phai "khong co tin hieu" ma la
+  "defect signature la condition-covariant — info ton tai trong latent
+  nhung khong o dang condition-invariant ma probe chung doc duoc".
+  JEPA invariance da transfer duoc liftoff/specimen (0.74-0.80) nhung
+  waveform/sensor thay doi vat ly defect response nen concept defect
+  khong invariant theo nghia ma probe can. Artifacts:
+  experiments/rebuild/eval/chirp_tmr_analysis.json,
+  chirp_tmr_latent_channels.json, within_condition_cv.json.
