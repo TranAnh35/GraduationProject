@@ -33,6 +33,13 @@ class CrossConditionConfig:
     grid_stride: int = 4
     temporal_samples: int = 128
 
+    # Tokenizer: cau truc projector 129->embed_dim tren 129 kenh canonical.
+    # linear = Linear(129,D) (canonical);
+    # mlp    = Linear(129,256)->GELU->Linear(256,D) (projection sau hon);
+    # conv   = temporal conv stem tren 128 mau song + nhanh log_amp rieng.
+    # Ca ba giu nguyen token_features (129 kenh, bat bien scale/cuc tinh).
+    tokenizer_type: str = "linear"  # linear | mlp | conv
+
     # Masking wedge liên tục không bao quanh (9 target / 16 context)
     num_target_rays: int = 3
 
@@ -77,6 +84,8 @@ class CrossConditionConfig:
             raise ValueError(f"spatial_topology={self.spatial_topology!r} không tồn tại; chọn 'concentric_star'")
         if self.pred_loss_type not in ("normalized_l1", "l1"):
             raise ValueError(f"pred_loss_type={self.pred_loss_type!r} không hợp lệ; chọn normalized_l1|l1")
+        if self.tokenizer_type not in ("linear", "mlp", "conv"):
+            raise ValueError(f"tokenizer_type={self.tokenizer_type!r} không hợp lệ; chọn linear|mlp|conv")
         if self.var_weight < 0 or self.cov_weight < 0 or self.aux_decode_weight < 0:
             raise ValueError("trọng số loss phụ không được âm")
         if len(self.aux_channel_weights) != 3 or any(w < 0 for w in self.aux_channel_weights):

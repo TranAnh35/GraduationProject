@@ -586,3 +586,35 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   khong invariant theo nghia ma probe can. Artifacts:
   experiments/rebuild/eval/chirp_tmr_analysis.json,
   chirp_tmr_latent_channels.json, within_condition_cv.json.
+- 2026-12-22: **Tokenizer variants (conv stem / MLP projection) + probe
+  suite mo rong — bottleneck KHONG nam o front-end.** Them
+  config.tokenizer_type {linear|mlp|conv} + CLI --tokenizer-type;
+  ConvStemProjector (2x conv1d tren 128 mau song + nhanh log_amp) va
+  MLPProjector (129->256->128->64) giu nguyen token_features 129 kenh.
+  Masking wedge va predictor no-condition-B giu nguyen theo quyet dinh.
+  Train final_all16_auxresid_{conv,mlp} fold -1, 30ep, cung recipe
+  auxresid. Driver moi experiments/drivers/eval_probe_suite.py: phys9
+  ridge R2 (9 dai luong vat ly patch-level), cond_clf pool-split,
+  defect presence + per-file AUC, severity regression — cache feature
+  npz theo tag.
+  KET QUA so voi linear baseline (final_all16_auxresid):
+  - Self-supervised: conv pred_loss=0.135, mlp=0.204 vs linear=0.545
+    (latent std ~0.91-0.96 ca ba -> khac biet la that, conv/mlp du doan
+    target latent TOT hon 3-4x; cov_loss cung cao hon -> latent co the
+    redundant hon).
+  - Downstream defect presence zero-shot: linear logreg 0.549/mlp
+    0.560; conv 0.527/0.526; mlp-tok 0.520/0.532 -> KHONG cai thien,
+    hoi te hon. Tren file Chirp rieng: mlp-tok mlp-probe 0.547 > linear
+    0.520 nhung TMR thi conv te hon (0.47 vs 0.56) — khong nhat quan.
+  - phys9 zero-shot test R2: ca ba deu ÂM tren moi dai luong (train R2
+    ~0.93-0.99) -> mapping vat ly khong transfer sang level moi o bat ky
+    tokenizer nao; conv/mlp con te hon linear tren nhieu kenh.
+  - cond_clf (pool file split): linear waveform=0.990 (ro ri),
+    liftoff=0.734; conv giam ro ri (wf 0.579, lf 0.691); mlp-tok sensor
+    =0.954 (ro ri sensor). Invariance khong dong nhat giua variants.
+  - severity density: ca ba ~0 (pearson |r|<0.02).
+  KET LUAN: giai thuyet "Linear(129->64) la bottleneck" BI BAC BO —
+  projector sau hon giup JEPA prediction nhung KHONG giup thong tin
+  defect/physics transfer sang condition level moi. Gioi han nam o
+  tinh condition-covariant cua defect signature + task, khong phai
+  capacity front-end. Linear tokenizer giu lam canonical.

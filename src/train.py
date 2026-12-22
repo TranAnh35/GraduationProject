@@ -71,6 +71,10 @@ def parse_args(argv=None):
     p.add_argument("--aux-channel-weights", default="1,1,1",
                    help="trọng số 3 kênh aux (amp,resid,peak) cách nhau bởi phẩy; "
                         "vd '0.2,1,0.2' nhấn kênh defect-sensitive resid_energy")
+    p.add_argument("--tokenizer-type", default="linear",
+                   choices=["linear", "mlp", "conv"],
+                   help="projector 129->D: linear (canonical), mlp (nhieu lop), "
+                        "conv (temporal conv stem)")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--data-dir", default="data")
     return p.parse_args(argv)
@@ -91,6 +95,7 @@ def build_config(args) -> CrossConditionConfig:
         aux_decode_weight=args.aux_decode_weight,
         aux_channel_weights=tuple(
             float(v) for v in args.aux_channel_weights.split(",")),
+        tokenizer_type=args.tokenizer_type,
     )
 
 
