@@ -175,17 +175,19 @@ def main(argv=None) -> int:
             for fp in fps:
                 test_k[fp] = k
 
+    ckpt = torch.load(args.ckpt, map_location="cpu", weights_only=False)
+    cfg = CrossConditionConfig(**{k: v for k, v in ckpt["config"].items()
+                                  if k in CrossConditionConfig.__dataclass_fields__})
+
     ds = PairedPECTDataset(
-        file_paths=sorted(pool_set | test_set), grid_stride=4,
-        samples_per_epoch=None, num_partitions=1, star_radii=(2, 4, 7),
+        file_paths=sorted(pool_set | test_set), grid_stride=cfg.grid_stride,
+        samples_per_epoch=None, num_partitions=1,
+        star_radii=tuple(cfg.star_radii),
         seed=args.seed, allowed_file_pairs=None)
     entries = file_entries(ds)
     coords_all = ds.coords[:: max(1, args.coord_stride)]
     masks = load_defect_masks(REPO)
 
-    ckpt = torch.load(args.ckpt, map_location="cpu", weights_only=False)
-    cfg = CrossConditionConfig(**{k: v for k, v in ckpt["config"].items()
-                                  if k in CrossConditionConfig.__dataclass_fields__})
     model = CrossConditionJEPA(cfg)
     model.load_state_dict(ckpt["model_state"])
     model.to(device)

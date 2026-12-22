@@ -32,9 +32,15 @@ def get_contiguous_star_masks(
     star_radii: Tuple[int, int, int] = (2, 4, 7),
     num_target_rays: int = 3,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """16 partition liên tục, không bao quanh, trên sao 25 probe (9 target / 16 context)."""
-    if int(num_target_rays) != 3:
-        raise ValueError(f"num_target_rays={num_target_rays!r} không được hỗ trợ; chọn 3")
+    """16 partition liên tục, không bao quanh, trên sao 25 probe.
+
+    `num_target_rays` = r ∈ {2,3,4}: mỗi partition có 3r probe target
+    (r tia liên tiếp × 3 ring) và 25-3r probe context. r=3 là canonical
+    (9 target / 16 context); r=2 dễ hơn (6/19), r=4 khó hơn (12/13).
+    """
+    r = int(num_target_rays)
+    if r not in (2, 3, 4):
+        raise ValueError(f"num_target_rays={num_target_rays!r} không được hỗ trợ; chọn 2|3|4")
     # Thứ tự ngược chiều kim đồng hồ của 8 ray cục bộ trong mỗi ring:
     # 0:(r,0) 4:(r,r) 2:(0,r) 6:(-r,r) 1:(-r,0) 7:(-r,-r) 3:(0,-r) 5:(r,-r)
     ccw_rays = [0, 4, 2, 6, 1, 7, 3, 5]
@@ -50,25 +56,28 @@ def get_contiguous_star_masks(
     # Family A (8 orientations): tâm 0 thuộc context
     for k in range(8):
         tgt = []
-        for step in range(3):
+        for step in range(r):
             tgt.extend(ray_probes(k + step))
         ctx = [0]
-        for step in range(3, 8):
+        for step in range(r, 8):
             ctx.extend(ray_probes(k + step))
-        assert len(tgt) == 9 and len(ctx) == 16 and (set(tgt) | set(ctx)) == all_set
+        assert len(tgt) == 3 * r and len(ctx) == 25 - 3 * r
+        assert (set(tgt) | set(ctx)) == all_set and not (set(tgt) & set(ctx))
         target_list.append(tgt)
         context_list.append(ctx)
 
     # Family B (8 orientations): tâm 0 thuộc target
     for k in range(8):
-        r_m1 = ray_probes(k)
-        r_m2 = ray_probes(k + 1)
-        r_m3 = ray_probes(k + 2)
-        tgt = [0, r_m1[0], r_m1[1], r_m1[2], r_m2[0], r_m2[1], r_m2[2], r_m3[0], r_m3[1]]
-        ctx = [r_m3[2]]
-        for step in range(3, 8):
+        tgt = [0]
+        for step in range(r - 1):
+            tgt.extend(ray_probes(k + step))
+        last_ray = ray_probes(k + r - 1)
+        tgt.extend(last_ray[:2])
+        ctx = [last_ray[2]]
+        for step in range(r, 8):
             ctx.extend(ray_probes(k + step))
-        assert len(tgt) == 9 and len(ctx) == 16 and (set(tgt) | set(ctx)) == all_set
+        assert len(tgt) == 3 * r and len(ctx) == 25 - 3 * r
+        assert (set(tgt) | set(ctx)) == all_set and not (set(tgt) & set(ctx))
         target_list.append(tgt)
         context_list.append(ctx)
 

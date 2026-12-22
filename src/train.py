@@ -75,6 +75,14 @@ def parse_args(argv=None):
                    choices=["linear", "mlp", "conv"],
                    help="projector 129->D: linear (canonical), mlp (nhieu lop), "
                         "conv (temporal conv stem)")
+    p.add_argument("--num-target-rays", type=int, default=3,
+                   choices=[2, 3, 4],
+                   help="so tia lien tiep lam target trong wedge mask "
+                        "(2=6tgt/19ctx, 3=9/16 canonical, 4=12/13)")
+    p.add_argument("--star-radii", default="2,4,7",
+                   help="3 ban kinh vong sao tinh bang px, cach nhau boi dau "
+                        "phay (mac dinh '2,4,7' canonical; patch footprint = "
+                        "2*max_r px)")
     p.add_argument("--out-dir", default=None)
     p.add_argument("--data-dir", default="data")
     return p.parse_args(argv)
@@ -96,6 +104,8 @@ def build_config(args) -> CrossConditionConfig:
         aux_channel_weights=tuple(
             float(v) for v in args.aux_channel_weights.split(",")),
         tokenizer_type=args.tokenizer_type,
+        num_target_rays=args.num_target_rays,
+        star_radii=tuple(int(v) for v in args.star_radii.split(",")),
     )
 
 

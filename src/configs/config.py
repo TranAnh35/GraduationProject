@@ -40,7 +40,8 @@ class CrossConditionConfig:
     # Ca ba giu nguyen token_features (129 kenh, bat bien scale/cuc tinh).
     tokenizer_type: str = "linear"  # linear | mlp | conv
 
-    # Masking wedge liên tục không bao quanh (9 target / 16 context)
+    # Masking wedge liên tục không bao quanh: r tia target x 3 ring
+    # (r=3 canonical 9 target / 16 context; r=2 -> 6/19, r=4 -> 12/13)
     num_target_rays: int = 3
 
     # Objective còn lại: masked latent prediction + VICReg trên latent context
@@ -86,6 +87,8 @@ class CrossConditionConfig:
             raise ValueError(f"pred_loss_type={self.pred_loss_type!r} không hợp lệ; chọn normalized_l1|l1")
         if self.tokenizer_type not in ("linear", "mlp", "conv"):
             raise ValueError(f"tokenizer_type={self.tokenizer_type!r} không hợp lệ; chọn linear|mlp|conv")
+        if self.num_target_rays not in (2, 3, 4):
+            raise ValueError(f"num_target_rays={self.num_target_rays!r} không hợp lệ; chọn 2|3|4")
         if self.var_weight < 0 or self.cov_weight < 0 or self.aux_decode_weight < 0:
             raise ValueError("trọng số loss phụ không được âm")
         if len(self.aux_channel_weights) != 3 or any(w < 0 for w in self.aux_channel_weights):

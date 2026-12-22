@@ -258,9 +258,14 @@ def main(argv=None) -> int:
     fold = leave_one_cell_out(pool)[args.fold]
     train_set, val_set = set(fold["train"]), set(fold["val"])
 
+    ckpt = torch.load(args.ckpt, map_location="cpu", weights_only=False)
+    cfg = CrossConditionConfig(**{
+        k: v for k, v in ckpt["config"].items()
+        if k in CrossConditionConfig.__dataclass_fields__})
+
     ds = PairedPECTDataset(
-        file_paths=pool, grid_stride=4, samples_per_epoch=None,
-        num_partitions=1, star_radii=(2, 4, 7), seed=args.seed,
+        file_paths=pool, grid_stride=cfg.grid_stride, samples_per_epoch=None,
+        num_partitions=1, star_radii=tuple(cfg.star_radii), seed=args.seed,
         allowed_file_pairs=None)
     entries = file_entries(ds)
     train_files = [f for f in pool if f in train_set]
@@ -268,10 +273,6 @@ def main(argv=None) -> int:
     print(f"[downstream] fold={args.fold} train_files={len(train_files)} "
           f"val_files={len(val_files)} device={device}", flush=True)
 
-    ckpt = torch.load(args.ckpt, map_location="cpu", weights_only=False)
-    cfg = CrossConditionConfig(**{
-        k: v for k, v in ckpt["config"].items()
-        if k in CrossConditionConfig.__dataclass_fields__})
     model = CrossConditionJEPA(cfg)
     model.load_state_dict(ckpt["model_state"])
     model.to(device)
