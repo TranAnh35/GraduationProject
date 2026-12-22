@@ -647,3 +647,27 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   giu canonical cho defect detection, rays2 la operating point thu vi
   cho extreme-shift. Buoc tiep: M2 input scale (star_radii/grid_stride)
   — footprint patch hien tai chi +-7px tren scan 270px.
+- 2026-12-22: **M2 input scale star_radii {4,8,14} va {8,16,28} — footprint
+  lon hon dat sensor-invariance nhung defect AUC khong cai thien.**
+  Footprint patch canonical chi +-7px/scan 270px; 2 run fold -1 30ep
+  cung recipe auxresid, --star-radii override (canonical (2,4,7) trong
+  config/Lean/tests khong doi). LUU Y: task defect-presence DOI khi
+  radii lon — 25 probe trai rong hon -> prevalence 0.262->0.543 (r414)
+  ->0.758 (r81628), AUC khong so truc tiep duoc giua cac scale.
+  Ket qua eval_test (mlp, prevalence khac nhau):
+  - r414: AUC 0.526, k1|liftoff 0.781, k1|specimen 0.626 (te hon
+    baseline 0.738), k4 0.419.
+  - r81628: AUC 0.478-0.532, k1|liftoff 0.622, k1|specimen 0.484 —
+    footprint qua lon lam mat defect localization.
+  - cond_clf: sensor -> 0.500 (chance) ca hai — sensor-invariance dat
+    duoc nho context khong gian lon hon; waveform van ro ri 0.89-0.99.
+  - phys9: r81628 lai co kenh duong ptp 0.342 / resid_energy 0.623
+    (giong rays2) — pattern lap lai: variant invariant-hon -> dai
+    luong bien do transfer duoc.
+  TONG HOP M1+M2: masking ratio va input scale deu la dial
+  invariant-vs-detail; ca hai huong invariant-hon (rays2, radii lon)
+  deu cho phys9 kenh duong nhung KHONG cai thien defect AUC zero-shot.
+  Ket luan: representation knobs da quet (tokenizer, masking ratio,
+  spatial scale) — khong cai nao mo duoc cross-waveform defect
+  detection; boundary condition-covariance dung vung. Canonical giu
+  nguyen: linear tokenizer + rays3 + radii (2,4,7).
