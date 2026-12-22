@@ -618,3 +618,32 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   defect/physics transfer sang condition level moi. Gioi han nam o
   tinh condition-covariant cua defect signature + task, khong phai
   capacity front-end. Linear tokenizer giu lam canonical.
+- 2026-12-22: **M1 masking sweep num_target_rays {2,4} — ti le target/context
+  dieu chinh duoc diem invariant, rays3 van toi uu cho defect AUC.**
+  Train final_all16_auxresid_{rays2,rays4} fold -1 30ep cung recipe
+  (topologies.py tong quat: r tia x 3 ring -> 3r target; r=2: 6tgt/19ctx,
+  r=4: 12tgt/13ctx; 16 partition giu nguyen). Eval probe_suite +
+  eval_test zero-shot:
+  - defect presence test (mlp probe): rays3 0.574 / rays2 0.547 /
+    rays4 0.546 -> canonical tot nhat, chenh ~0.03.
+  - NHUNG k-breakdown rays2 (mlp): k3 groups 0.557-0.589 vs rays3
+    0.457-0.612; k4 0.697 vs 0.607 -> rays2 TOT HON RO tren nhom lech
+    nhieu truc (unseen nang); bu lai k1|sensor (TMR) 0.495 vs 0.545.
+  - cond_clf pool-split: rays2 lam latent BAT BIEN hon ro — waveform
+    0.990->0.500, liftoff 0.734->0.534, specimen->0.500; nhung sensor
+    0.515->0.832 (ro ri sensor tang — TMR polarity la tin hieu re de
+    predict). rays4: waveform 0.500, liftoff 0.636.
+  - phys9 zero-shot test R2: rays2 la variant DAU TIEN co kenh duong —
+    ptp 0.711, resid_energy 0.598, t_rise50 0.336, decay_slope 0.272
+    (train R2 ~0.996); rays3/rays4 am tren moi kenh. => prediction task
+    de hon (6 target) khien encoder it ma hoa condition-specific hon,
+    latent lo ra dai luong vat ly theo cach transfer duoc tren mot so
+    kenh.
+  - pred_loss: rays2 0.370 / rays4 0.468 / rays3 0.545 (khong so truc
+    tiep duoc vi tap target khac nhau).
+  Ket luan: ty le masking la MOT dial dieu chinh invariant-vs-detail —
+  it target hon -> latent invariant hon, tot hon duoi shift nang nhung
+  mat defect tren truc sensor. Khong co variant thang tuyet doi; rays3
+  giu canonical cho defect detection, rays2 la operating point thu vi
+  cho extreme-shift. Buoc tiep: M2 input scale (star_radii/grid_stride)
+  — footprint patch hien tai chi +-7px tren scan 270px.
