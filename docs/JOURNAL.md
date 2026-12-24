@@ -671,3 +671,27 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   spatial scale) — khong cai nao mo duoc cross-waveform defect
   detection; boundary condition-covariance dung vung. Canonical giu
   nguyen: linear tokenizer + rays3 + radii (2,4,7).
+- 2026-12-24: **Input audit theo tang pipeline (scratch/audit_pipeline_stages.py,
+  audit_transfer_rawfeat.py; JSON: eval/pipeline_audit.json,
+  eval/rawfeat_transfer.json).** Tra loi cau hoi "thong tin vat ly bi mat o
+  tang nao" — khong train, ridge decode phys9 (9 dai luong, target tinh
+  tren song 128 mau pre-lowpass), random 80/20 split theo mau.
+  Audit A (per-pixel, 16 file pool): resample 500->128, lowpass 2500Hz,
+  normalize_global_peak deu LOSSLESS — phys9 R2 ~1.00 o moi stage
+  (chi t_peak ~0.72, zcr ~0.97 do ban chat phi tuyen cua dai luong).
+  Audit B (patch-level): token_features 25x129 decode phys9 R2=1.00 —
+  tokenizer input khong mat thong tin nao ma probe tuyen tinh doc duoc.
+  Audit C (zero-shot transfer): ridge train tren pool token_features ->
+  cham 65 file test: R2 test AM sau (-1 den -126, k4 toi -1e24 do
+  ngoai suy tau tuyen tinh tren feature OOD) — nghia la DAU VAO THO
+  cung khong transfer duoc phys9 sang condition level moi.
+  DOI CHIEU latent canonical (suite.json): phys9 test R2 -0.16..-2.48 —
+  am nhung BIEN HON rawfeat rat nhieu (encoder nen latent vao khong
+  gian chan, khong no extrapolation).
+  KET LUAN: pipeline + tokenizer khong phai nut that; tinh
+  condition-covariance cua dai luong vat ly/defect signature da co san
+  trong du lieu o muc feature tho — encoder JEPA chi co the hoc phan
+  bat bien-condition, khong the tao ra thong tin khong ton tai.
+  Dieu nay dong khung cho moi quyet dinh input/masking tiep theo:
+  cai thien representation chi co gia tri neu no giup encoder TIM
+  DUOC cau truc bat bien tot hon, khong phai vi input thieu thong tin.
