@@ -695,3 +695,25 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   Dieu nay dong khung cho moi quyet dinh input/masking tiep theo:
   cai thien representation chi co gia tri neu no giup encoder TIM
   DUOC cau truc bat bien tot hon, khong phai vi input thieu thong tin.
+- 2026-12-25: **Hai phep do quyet dinh huong di (scratch/analyze_probe_agreement.py,
+  audit_defect_rawfeat.py; JSON: eval/probe_agreement.json,
+  eval/rawfeat_defect.json).**
+  Do 1 — probe agreement: train probe defect RIENG tung condition level
+  tren latent (cache suite_feat canonical), cham cheo level->level.
+  Ket qua AUC ma tran (off-diag = probe level i cham level j):
+  waveform 0.531 / sensor 0.531 / liftoff 0.610 / specimen 0.573.
+  Liftoff off-diag CAO HON diag (0.610 vs 0.556) — bat bien that su;
+  waveform/sensor yeu nhat. => TON TAI invariant structure mot phan,
+  manh theo truc liftoff/specimen, yeu theo waveform/sensor. Headroom
+  con lai nho, tap trung o truc da biet la yeu.
+  Do 2 — defect classification tren token_features tho 25x129 (3225d,
+  feature day du truoc encoder, cung patch/label voi eval_test):
+  logreg AUC 0.516 / mlp 0.528 vs latent 0.549/0.574. => Raw feature
+  day du cung fail zero-shot defect; JEPA latent TOT HON rawfeat
+  ~+0.05 AUC — bang chung cong bang bit lo hong "raw baseline yeu".
+  KET LUAN TONG: invariant content cua defect signature la CO THAT
+  nhung YEU va khong deu theo truc; JEPA da khai thac phan lon phan
+  doc-tuyen-tinh-duoc; tran con lai la gioi han du lieu, khong phai
+  method. Huong hop ly: chap nhan tran zero-shot, dinh nghia lai
+  "ban chat" = perturbation cuc bo condition-relative (resid_energy
+  AUC 0.78-0.98 moi condition) + few-shot adaptation tren latent.
