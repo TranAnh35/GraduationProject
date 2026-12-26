@@ -717,3 +717,25 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   method. Huong hop ly: chap nhan tran zero-shot, dinh nghia lai
   "ban chat" = perturbation cuc bo condition-relative (resid_energy
   AUC 0.78-0.98 moi condition) + few-shot adaptation tren latent.
+- 2026-12-25: **BUOC 1+2 cua chuong trinh reset do luong (model-free).**
+  Buoc 1 — defect_extent (scratch/measure_defect_extent.py, JSON
+  eval/defect_extent.json): radial profile cua log(resid_energy/median)
+  quanh GT mask, 81 file. Ket qua: defect observable BIEN DOI theo
+  condition — excess_mass z1=0.876 vs z2=0.270/z3=0.304 (~3x),
+  extent50 z1=2.37px > z2=1.63/z3=1.89. Huong la SNR (liftoff gan ->
+  signature defect manh hon), KHONG phai blur hinh hoc don thuan.
+  Xac nhan: label GT-vat-ly != defect-observable, divergence phu
+  thuoc condition — moi task defect truoc day chia se gia dinh nay.
+  Buoc 2 — factorial_anova (scratch/factorial_anova.py, JSON
+  eval/factorial_anova.json): OLS day du 81 file factorial, 14 dac
+  trung/pixel, 32.4k mau, eta2 partial drop-one. Ket qua chinh:
+  waveform dieu khien dac trung thoi gian/phep (t_peak 0.034,
+  t_rise50 0.038, dom_freq 0.037, zcr 0.038, bp_mid 0.061);
+  sensor dieu khien bien do (ptp 0.050, bp_high 0.058,
+  log_ptp_rel 0.139); liftoff eta2 ~0.000 MOI dac trung — vi
+  normalize_global_peak da xoa main-effect liftoff khoi tin hieu
+  (preprocessing co chu dich); specimen hieu ung yeu, chu yeu nam
+  trong TUONG TAC sensor:specimen (0.093), sensor:waveform (0.092),
+  sensor:liftoff (0.091) cua log_ptp_rel. Y nghia: "ban chat" PECT
+  phan ra duoc = (dang song kich thich) x (dap ung sensor) x
+  (vat lieu/liftoff) — va normalization da chon loc san liftoff.
