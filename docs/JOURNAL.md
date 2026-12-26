@@ -739,3 +739,20 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   sensor:liftoff (0.091) cua log_ptp_rel. Y nghia: "ban chat" PECT
   phan ra duoc = (dang song kich thich) x (dap ung sensor) x
   (vat lieu/liftoff) — va normalization da chon loc san liftoff.
+- 2026-12-25: **BUOC 4 — within-file anomaly paradigm (model-free).**
+  scratch/within_file_anomaly.py, JSON eval/within_file_anomaly.json,
+  81 file. v1 pixel-level: AUC ~0.49-0.58 (gan chance) — xac nhan
+  truc giac defect signature qua yeu o 1 pixel, can tong hop khong gian.
+  v2 spatial pooling (gauss sigma {4,10}, max-filter {9,21}) x mask
+  dilation {0,3,8}: best = ptp_log|max9|d3, mean AUC=0.604
+  CI95=[0.585,0.625], median 0.611, 53% file >0.6. Breakdown:
+  waveform Square=0.520 (gan chance), Chirp=0.644, Gaussian=0.650;
+  liftoff z1=0.640>z2=0.598>z3=0.576 (don dieu, khop B1 SNR);
+  sensor ~0.59-0.62 ngang nhau; specimen Corrosion=0.557 yeu nhat,
+  rivet ~0.63. Y nghia: (a) defect detection trong file KHA THI
+  nhung yeu — khong dat nguong production; (b) observability defect
+  phu thuoc condition ca trong paradigm within-file; (c) so sanh
+  voi eval_anomaly sig_* 0.78-0.98 truoc day: khac protocol (patch-
+  level aggregation + defect-density label), KHONG mau thuan nhung
+  khong duoc tron lan. Day la tran tham chieu model-free cho moi
+  latent-based anomaly score tiep theo.
