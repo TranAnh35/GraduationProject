@@ -756,3 +756,32 @@ defect presence gan nhu hoan toan (AUC~0.57); aux khong chi cai thien
   level aggregation + defect-density label), KHONG mau thuan nhung
   khong duoc tron lan. Day la tran tham chieu model-free cho moi
   latent-based anomaly score tiep theo.
+- 2026-12-28: **HUONG 1 — disentanglement probe (dinh nghia 'ban chat'
+  moi: condition x material factorization).** scratch/disentangle_probe.py,
+  cache scratch/disentangle_feat.npz (20736 mau, 81 file, latent 64d +
+  rawfeat 3225d + y/dens + metadata), JSON eval/disentangle_probe.json.
+  Ket qua: (A) latent GIU condition gan nhu hoan hao — decodability
+  sensor 0.997, waveform 0.997 (raw ~1.0/0.994); liftoff 0.359 > raw
+  0.133 (JEPA trich duoc liftoff tot hon probe tuyen tinh tren raw);
+  specimen 0.419 ~ raw 0.406. (B) defect readout in-distribution:
+  lat 0.635 vs raw 0.597 (+0.038, nhat quan +0.05 zero-shot); NHUNG
+  conditioning KHONG giup (lat+cond 0.628 <= lat 0.635; raw+cond
+  0.596 <= raw 0.597). (C) dim attribution: sensor/waveform R2~0.99
+  — latent bi condition DOMINATE; dens R2~0, max |corr dim,dens|
+  =0.057. (D) defect-probe weight alignment 27 cell: cos mean=0.09
+  — khong co shared defect direction. KET LUAN: latent la condition-
+  dominated joint code; factorized material subspace KHONG ton tai
+  o dang probe-doc-duoc; conditioning khong mo khoa material info.
+- 2026-12-28: **HUONG 1b/2/3 bo sung tren cache — latent within-file
+  anomaly + dens regression.** scratch/latent_within_file.py, JSON
+  eval/latent_within_file.json. Within-file anomaly (score = L2
+  distance toi centroid cua file, patch-level): latent 0.651
+  [0.626,0.678] vs rawfeat 0.651 [0.616,0.686] — NGANG NHAU, JEPA
+  khong them gia tri anomaly. Diem sang: latent on dinh hon rawfeat
+  tren Square (0.619 vs 0.494). Dens regression (material magnitude
+  proxy): latent R2=-0.02, rawfeat R2=-1.83 — material magnitude
+  khong doc duoc tu patch-mean latent. TONG KET 3 huong: du lieu co
+  material signal yeu va condition-mixed; JEPA bao toan no ngang raw
+  nhung khong khuech dai; khong co representation trick nao tao ra
+  tin hieu khong co san. Huong production thuc te = within-file
+  anomaly statistics (khong can JEPA).
